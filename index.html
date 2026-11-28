@@ -223,6 +223,7 @@ body.portraitOk #rotate{display:none!important}
   <div class="msg" id="menuMsg"></div>
   <button id="joinBtn" class="big">🚪 방 들어가기</button>
   <button id="soloBtn" class="big alt">🏃 혼자 연습</button>
+  <div><button class="link mbBtn">🎮 마이크로비트 연결</button><button class="link mbFlip hidden">↕ 앞뒤 바꾸기</button></div>
   <div><button id="hostBtn" class="link">👩‍🏫 선생님: 방 만들기</button></div>
   </div>
   <div class="help small">🕹️ 왼쪽 조이스틱: 달리기·방향 · ⬆ 점프 · 🎁 아이템 · ⭐ 능력 &nbsp;|&nbsp; 키보드: 방향키/WASD · 스페이스 · E · Q(능력)<br>🚀 "출발!" 순간에 앞으로 밀면 스타트 부스터 · 🚧 허들은 점프! · 🌀 회전 막대 · 🧱 움직이는 벽 · 🔴 범퍼 · 🟢 슬라임 · 🟧 부스터 · 🔵 점프대 · ❓ 아이템 상자</div>
@@ -246,6 +247,7 @@ body.portraitOk #rotate{display:none!important}
   <div id="waitTeams"></div>
   <div class="optrow" id="waitAbRow" style="margin-top:6px">내 능력 <span class="seg" id="abSeg2"></span></div>
   <div class="help small" id="abDesc2" style="margin:0"></div>
+  <div style="order:6"><button class="link mbBtn">🎮 마이크로비트 연결</button><button class="link mbFlip hidden">↕ 앞뒤 바꾸기</button></div>
   <button class="link" id="waitLeave">나가기</button>
 </div></div>
 
@@ -1501,7 +1503,7 @@ let last=performance.now(),time=0,specT=0,hostT=0,fpsN=0,fpsT=0,fps=60;
 function frame(now){
   const dt=Math.min(0.066,(now-last)/1000);last=now;time+=dt;fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN/fpsT;fpsN=0;fpsT=0;}
   // input
-  if(!joy.active){const kx=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0),ky=((keys.ArrowDown||keys.KeyS)?1:0)-((keys.ArrowUp||keys.KeyW)?1:0);input.x=kx;input.y=ky;}
+  if(!joy.active){const kx=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0),ky=((keys.ArrowDown||keys.KeyS)?1:0)-((keys.ArrowUp||keys.KeyW)?1:0);input.x=kx;input.y=ky;if(!kx&&!ky&&MB.on){input.x=MB.x;input.y=MB.y;}}
   else{input.x=joy.x;input.y=joy.y;}
   if(state==='count'||state==='race'){const t=(clockNow()-startAt)/1000;const el=$('count');let c='';
     if(t<0){c=String(Math.min(3,Math.ceil(-t)));}else{if(state==='count'){state='race';aiStartBoost();}raceTime=t;if(t<0.9)c='출발!';}
@@ -1740,6 +1742,27 @@ jz.addEventListener('pointermove',e=>{if(joy.active&&e.pointerId===joy.id)moveJo
 const endJoy=e=>{if(e.pointerId!==joy.id)return;joy.active=false;joy.id=null;joy.x=joy.y=0;resetJoyBase();};
 jz.addEventListener('pointerup',endJoy);jz.addEventListener('pointercancel',endJoy);
 function moveJoy(e){let dx=e.clientX-joy.cx,dy=e.clientY-joy.cy;const l=Math.hypot(dx,dy);if(l>JR){dx*=JR/l;dy*=JR/l;}jk.style.transform='translate('+dx+'px,'+dy+'px)';joy.x=dx/JR;joy.y=dy/JR;}
+// ---------- 마이크로비트 (블루투스 UART): 기울이기 = 조이스틱, A = 점프, B = 아이템, 로고 터치 = 능력 ----------
+const MB={on:false,x:0,y:0,a:0,b:0,l:0,flip:false,dev:null,buf:''};
+try{MB.flip=localStorage.getItem('blockdash.mbflip')==='1';}catch(_){}
+const MB_UART='6e400001-b5a3-f393-e0a9-e50e24dcca9e',MB_TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+function mbUI(t){document.querySelectorAll('.mbBtn').forEach(b=>b.textContent=t||(MB.on?'🎮 마이크로비트 연결됨 ✅ (누르면 끊기)':'🎮 마이크로비트 연결'));document.querySelectorAll('.mbFlip').forEach(b=>b.classList.toggle('hidden',!MB.on));}
+async function mbConnect(){
+  if(MB.on){try{MB.dev.gatt.disconnect();}catch(_){}return;}
+  if(!navigator.bluetooth){toast('이 브라우저는 블루투스 연결이 안 돼요. 안드로이드는 크롬, 아이폰은 Bluefy 앱으로 열어 주세요',4500);return;}
+  try{mbUI('🎮 연결하는 중…');
+    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'BBC micro:bit'}],optionalServices:[MB_UART]});
+    MB.dev=dev;dev.addEventListener('gattserverdisconnected',()=>{MB.on=false;MB.x=MB.y=0;mbUI();toast('마이크로비트 연결이 끊겼어요',2000);});
+    const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(MB_UART),ch=await svc.getCharacteristic(MB_TX);
+    ch.addEventListener('characteristicvaluechanged',e=>mbData(new TextDecoder().decode(e.target.value)));
+    await ch.startNotifications();MB.on=true;mbUI();toast('🎮 연결 완료! 기울여서 달려요',2200);
+  }catch(e){MB.on=false;mbUI();if(!e||e.name!=='NotFoundError')toast('연결 실패! 마이크로비트 프로그램과 블루투스를 확인해 주세요',3000);}}
+function mbData(s){MB.buf+=s;let k;while((k=MB.buf.indexOf('\n'))>=0){const line=MB.buf.slice(0,k).trim();MB.buf=MB.buf.slice(k+1);const v=line.split(',').map(Number);if(v.length<5||v.some(isNaN))continue;
+    const tilt=q=>{q=clamp(q/550,-1,1);return Math.abs(q)<0.15?0:q;};MB.x=tilt(v[0]);MB.y=tilt(v[1])*(MB.flip?-1:1);
+    if(v[2]&&!MB.a)doJump();if(v[3]&&!MB.b)doItem();if(v[4]&&!MB.l)doTackle();MB.a=v[2];MB.b=v[3];MB.l=v[4];}
+  if(MB.buf.length>200)MB.buf='';}
+document.querySelectorAll('.mbBtn').forEach(b=>b.onclick=mbConnect);
+document.querySelectorAll('.mbFlip').forEach(b=>b.onclick=()=>{MB.flip=!MB.flip;try{localStorage.setItem('blockdash.mbflip',MB.flip?'1':'0');}catch(_){}toast(MB.flip?'앞뒤를 반대로 바꿨어요':'앞뒤를 원래대로 했어요');});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 try{if(localStorage.getItem('blockdash.portrait')==='1')document.body.classList.add('portraitOk');}catch(_){}
 $('portraitBtn').onclick=()=>{document.body.classList.add('portraitOk');try{localStorage.setItem('blockdash.portrait','1');}catch(_){}};
