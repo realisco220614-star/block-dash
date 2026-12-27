@@ -685,7 +685,9 @@ function buildGhost(){
   for(const f0 of floors){addAxe(f0+Math.round(len*0.2),0);addAxe(f0+Math.round(len*0.2)+10,Math.PI);addItemRow((f0+Math.round(len*0.2)+30+0.5)/N,qMatG); /* 첫 상자는 도끼 뒤 */
     addItemRow((f0+Math.round(len*0.42)+0.5)/N,qMatG);
     for(let q=0;q<3;q++)addHole(f0+Math.round(len*0.52)+q*22,0);
-    [[0.72,-1],[0.755,1],[0.79,-1]].forEach(([u,sd],q)=>addWHand(f0+Math.round(len*u),sd,q*2.1));}
+    [[0.72,-1],[0.755,1],[0.79,-1]].forEach(([u,sd],q)=>addWHand(f0+Math.round(len*u),sd,q*2.1));
+    for(const d of[100,210])addItemRow((f0+Math.round(len*0.79)+d+0.5)/N,qMatG); /* 벽 손 뒤 긴 빈 길(갈림길 전 U턴까지)에 상자 두 줄 */
+    if(f0!==floors[0])addItemRow((f0+70+0.5)/N,qMatG);} /* 2층은 갈림길을 나와 도끼 전까지도 길어서 한 줄 더 */
   { // 외나무다리 · 점프 발판 · 망치 · 아래 허공
    const wood=new THREE.MeshLambertMaterial({map:T.plank,side:THREE.DoubleSide}),stone=new THREE.MeshLambertMaterial({map:T.roof,side:THREE.DoubleSide}),dark=mat(0x2a2033);
    strip(G.pk0,G.pk1-G.pk0,-1.3,1.3,0.03,wood,(G.pk1-G.pk0)*GH_STEP/4);strip(G.pk0,G.pk1-G.pk0,-1.3,-1.3,0.03,mat(0x4a2e1c),1,-0.6);strip(G.pk0,G.pk1-G.pk0,1.3,1.3,0.03,mat(0x4a2e1c),1,-0.6);
