@@ -865,10 +865,13 @@ function buildSchool(){
   // 아이템 상자 (첫 장애물 뒤)
   const qMatS=new THREE.MeshLambertMaterial({map:qTex,emissive:0x332200});
   for(const [f,u] of[[G.f1,0.32],[G.f1,0.62],[G.f2,0.24],[G.f2,0.66],[G.f3,0.3],[G.f3,0.74]])addItemRow((fi(f,u)+0.5)/N,qMatS);
-  const ZN=['','⚽ 운동장','🏫 1층 복도','🪜 계단','🔬 2층 특별실','🚪 우리 교실'];
-  snapMap('school','school',Object.assign(G,{label:'지각 대소동',floorOf:zone,zoneName:i=>ZN[zone(i)],floorToast:f=>({2:'🏫 학교 안으로! 복도에서 뛰지 마세요~',3:'🪜 계단 갈림길!',4:'🔬 2층 특별실 복도!'})[f],
+  // 구간마다 '교시' 챕터: 1교시 체육(운동장) → 2교시 청소(1층 복도) → 3교시 이동 수업(계단) → 4교시 특별실(2층) → 5교시 우리 교실
+  const ZN=['','1교시 ⚽ 체육','2교시 🧹 청소','3교시 🪜 이동 수업','4교시 🔬 특별실','5교시 🔔 우리 교실'];
+  const CH=['','📚 1교시 · 체육','📚 2교시 · 청소','📚 3교시 · 이동 수업','📚 4교시 · 특별실','🔔 5교시 · 종 치기 직전!'];
+  [[G.f2[0]+6,2],[F0.a-14,3],[G.f3[0]+6,4],[G.f3start,5]].forEach(([i,z])=>{const g=new THREE.Group();place(g,i,0,0);WORLD.add(g);const t=signTex(ZN[z],['','#43a047','#3a8fd8','#fb8c00','#8e24aa','#e53935'][z],'#fff'),m=new THREE.Mesh(new THREE.PlaneGeometry(7,1.75),new THREE.MeshBasicMaterial({map:t}));m.position.y=5.4;m.rotation.y=Math.PI;g.add(m);for(const x of[-2.6,2.6])box(0.12,1.2,0.12,0x777777,x,6.6,0,g);}); // 교시 표지판
+  snapMap('school','school',Object.assign(G,{label:'지각 대소동',floorOf:zone,zoneName:i=>ZN[zone(i)],chapter:f=>f<5?CH[f]:null,floorToast:f=>({2:'카트·대걸레·선생님 조심! (천천히 걸으면 선생님께 안 걸려요)',3:'계단을 골라요! 문 뒤는 판마다 달라요',4:'연기·큰북·물감·책장을 지나 교실로!'})[f],
     laneMsg:(k,ln)=>LANE_MSG[MAPS.school.laneHaz[ln-1]],laneHaz:['wax','crowd','elev'],fogN:70,fogF:320,
-    finalText:'⏰ 종 치기 직전!',finishToast:k=>'🔔 딩동댕~ 세이프! ('+k+'위)'}));
+    finalText:'🔔 5교시 · 종 치기 직전!',finishToast:k=>'🔔 딩동댕~ 세이프! ('+k+'위)'}));
   MAPS.school.envInit=schoolEnvInit;MAPS.school.env=schoolEnv;
   applyMapVars(MAPS.sky);}
 const LANE_MSG={wax:'🧽 왁스 칠한 계단! 미끄러워요',crowd:'👫 친구들이 몰려 있는 계단!',elev:'🛗 엘리베이터! 문 타이밍을 맞춰요'};
@@ -1343,7 +1346,8 @@ function updateRacer(r,dt){actor=r;
   // laps (고스트 하우스는 바퀴 없이 결승선까지)
   if(MAP.kind!=='sky'){if(racing&&!r.finished&&r.idx>=MAP.finish)finishRacer(r);
     if(r.isPlayer&&racing&&MAP.pk0!=null){const z=r.idx<MAP.pk0?0:r.idx<MAP.pk1?1:r.idx<MAP.plats[0][0]?2:r.idx<MAP.jp1?3:4;if(z!==r.pkZone){if(z===1&&r.pkZone===0)toast('🪵 외나무다리! 망치 조심!',1600);if(z===3&&r.pkZone===2)toast('점프! 점프! 발판을 건너요',1600);r.pkZone=z;}}
-    const f=MAP.floorOf(r.idx);if(r.isPlayer&&racing&&r.floorShown!==f){if(r.floorShown){const ft=MAP.floorToast?MAP.floorToast(f):f===3?'🌕 옥상이다! 마지막 층!':'🏰 '+f+'층!';if(ft)toast(ft,1400);}r.floorShown=f;}
+    const f=MAP.floorOf(r.idx);if(r.isPlayer&&racing&&r.floorShown!==f){const ch=MAP.chapter&&MAP.chapter(f);if(ch&&(r.floorShown||raceTime<3)){const bn=$('banner');bn.textContent=ch;bn.classList.remove('hidden');clearTimeout(bn._t);bn._t=setTimeout(()=>bn.classList.add('hidden'),2200);} /* 교시 시작 큰 글씨 */
+      if(r.floorShown){const ft=MAP.floorToast?MAP.floorToast(f):f===3?'🌕 옥상이다! 마지막 층!':'🏰 '+f+'층!';if(ft)toast(ft,1400);}r.floorShown=f;}
     if(mode==='solo'&&racing&&!finalAt&&r.idx>=MAP.f3start)finalAt=clockNow();}
   else if(r.prevIdx>N*0.8&&r.idx<N*0.2){r.lap++;if(r.lap>r.maxLap){r.maxLap=r.lap;onLap(r);}}
   else if(r.prevIdx<N*0.2&&r.idx>N*0.8){r.lap--;}
