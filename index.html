@@ -753,7 +753,7 @@ function buildSchool(){
   const arc=(cx,cz,R,a0,a1,y)=>{const n=Math.ceil(Math.abs(a1-a0)*R/0.05);for(let k=1;k<=n;k++){const a=a0+(a1-a0)*k/n;push(cx+Math.cos(a)*R,cz+Math.sin(a)*R,y);}};
   const S=(x0,z0,dir,y,L,A,k)=>{const n=Math.ceil(L/0.05);for(let q=1;q<=n;q++){const t=q/n*L,u=clamp(Math.min(t,L-t)/24,0,1),e=u*u*(3-2*u);push(x0+dir*t,z0+dir*A*e*Math.sin(k*Math.PI*t/L),y);}};
   // 시간표 코스: 1층 (수학 → 쉬는 시간 → 과학) → 계단 갈림길 → 2층 (체육 → 쉬는 시간 → 음악·미술) → 급식 가는 길 → (급식 → 쉬는 시간 → 청소) → 우리 교실
-  const L=220,R=30,RAMP=70;
+  const L=250,R=30,RAMP=70;
   push(-30,0,0);line(-30,0,0,0,0,0);mark.start=cut();S(0,0,1,0,L,6,3);mark.r1e=cut();arc(L,R,R,-Math.PI/2,Math.PI/2,0);mark.k1a=cut();line(L,2*R,L-RAMP,2*R,0,10);mark.k1b=cut();
   S(L-RAMP,2*R,-1,10,L,6,4);mark.r2e=cut();arc(-RAMP,3*R,R,-Math.PI/2,-3*Math.PI/2,10);mark.r3s=cut();S(-RAMP,4*R,1,10,L,6,3);mark.r3e=cut();line(L-RAMP,4*R,L-RAMP+44,4*R,10,10);
   const cum=[0];for(let k=1;k<pts.length;k++)cum.push(cum[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));const total=cum[cum.length-1];
@@ -857,62 +857,62 @@ function buildSchool(){
   // ===== 2교시 과학 =====
   room(fi(r1,0.58),'🔬 과학실','#5c6bc0');
   /* 🧪 플라스크 연기: 길 전체에 두 줄. 연기에 들어가면 앞이 거의 안 보인다 */
-  [[0.61,-6],[0.61,0],[0.61,6],[0.645,-3],[0.645,3],[0.675,-6],[0.675,0],[0.675,6]].forEach(([u,lat],k)=>{const i=fi(r1,u),f=new THREE.Group();place(f,i,lat,0);WORLD.add(f);const gl=new THREE.MeshLambertMaterial({color:[0x7cffb0,0xff9cf0,0x8fd0ff][k%3],transparent:true,opacity:0.85});
+  [[0.6,-6],[0.6,0],[0.6,6],[0.625,-3],[0.625,3],[0.65,-6],[0.65,0],[0.65,6]].forEach(([u,lat],k)=>{const i=fi(r1,u),f=new THREE.Group();place(f,i,lat,0);WORLD.add(f);const gl=new THREE.MeshLambertMaterial({color:[0x7cffb0,0xff9cf0,0x8fd0ff][k%3],transparent:true,opacity:0.85});
      const b=new THREE.Mesh(new THREE.SphereGeometry(0.75,12,10),gl);b.position.y=0.75;f.add(b);const n=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.9,8),gl);n.position.y=1.7;f.add(n);
      const cl=new THREE.Mesh(new THREE.SphereGeometry(3.4,14,10),new THREE.MeshLambertMaterial({color:0xeeeeF4,transparent:true,opacity:0,depthWrite:false}));cl.position.y=1.8;f.add(cl);G.puffs.push({i,lat,ph:(k%3)*0.87+(u>0.63?1.3:0),cl,r:3.4,smoke:1});});
   /* 🧲 커다란 말굽자석 4개 (양쪽 벽 번갈아): 켜지면 빨간 고리가 빨려 들어가고 몸이 쭉 끌려간다. 벽까지 끌려가면 '철컥!' 붙어 버린다 */
-  [[0.71,-1,0],[0.745,1,1.4],[0.78,-1,0.7],[0.815,1,2.1]].forEach(([u,side,ph])=>{const i=fi(r1,u),g=new THREE.Group();place(g,i,side*(GH_HALF-0.2),0);g.rotation.y+=side>0?Math.PI:0;WORLD.add(g);
+  [[0.74,-1,0],[0.775,1,1.4],[0.81,-1,0.7]].forEach(([u,side,ph])=>{const i=fi(r1,u),g=new THREE.Group();place(g,i,side*(GH_HALF-0.2),0);g.rotation.y+=side>0?Math.PI:0;WORLD.add(g);
      const mr=new THREE.MeshLambertMaterial({color:0xe53935,emissive:0x000000}),ms=new THREE.MeshLambertMaterial({color:0xcfd8dc,emissive:0x000000});
      for(const z of[-1.5,1.5]){const a1=box(1,5,1.1,0,0.3,3,z,g);a1.material=mr;const t=box(1.04,1.1,1.14,0,0.3,0.55,z,g);t.material=ms;}const top=box(1,1.2,4.1,0,0.3,5.4,0,g);top.material=mr;
      const rings=[];for(let k=0;k<4;k++){const m=new THREE.Mesh(new THREE.TorusGeometry(1.6,0.12,6,24),new THREE.MeshBasicMaterial({color:0xff5252,transparent:true,opacity:0,depthWrite:false}));WORLD.add(m);rings.push(m);}
      G.magnets.push({i,side,ph,mr,ms,rings,on:false});});
   const globeTex=sphereTex('#4fa3e8',(g,w,h)=>{g.fillStyle='#5cbf5c';for(const [x,y,r] of[[20,20,12],[70,30,16],[100,44,10],[44,48,9]]){g.beginPath();g.arc(x,y,r,0,7);g.fill();}});
-  [0.84,0.89].forEach((u,k)=>roller(fi(r1,u),new THREE.Mesh(new THREE.SphereGeometry(1.5,16,12),new THREE.MeshLambertMaterial({map:globeTex})),1.5,2.8,k*1.9,'🌍 지구본이 굴러왔다!'));
-  item(r1,0.69);item(r1,0.94);
+  [0.88,0.93].forEach((u,k)=>roller(fi(r1,u),new THREE.Mesh(new THREE.SphereGeometry(1.5,16,12),new THREE.MeshLambertMaterial({map:globeTex})),1.5,2.8,k*1.9,'🌍 지구본이 굴러왔다!'));
+  item(r1,0.69);item(r1,0.97);
   // ===== 3교시 체육 (2층 체육관) =====
   room(fi(r2,0.03),'🏀 체육관','#43a047');
   /* 🪢 긴 줄넘기: 양쪽 친구가 줄을 돌린다. 줄이 발밑으로 올 때 점프! (넘으면 칭찬 + 살짝 빨라짐) */
-  for(const [u,ph] of[[0.07,0],[0.17,1.9]]){const i=fi(r2,u),W=GH_HALF-0.6,seg=new THREE.InstancedMesh(BOX,mat(0xff4fa0),26);WORLD.add(seg);const hold=[];
+  for(const [u,ph] of[[0.06,0],[0.13,1.9]]){const i=fi(r2,u),W=GH_HALF-0.6,seg=new THREE.InstancedMesh(BOX,mat(0xff4fa0),26);WORLD.add(seg);const hold=[];
    for(const sd of[-1,1]){const ch=mkKid(WORLD,sd>0?1:2);place(ch.root,i,sd*(GH_HALF-0.1),0);ch.root.rotation.y=ANG[i]+(sd>0?-Math.PI/2:Math.PI/2);hold.push(ch);G.blocks.push({i,lat:sd*(GH_HALF-0.1),hw:0.45,hd:0.45});}
    G.ropes.push({i,W,seg,hold,phi:0,ph,per:1.05});}
   /* 🔴 피구공: 양쪽 벽에 선 친구들이 빨간 표시를 향해 공을 던진다 */
-  for(let q=0;q<6;q++){const i=fi(r2,0.105)+q*9,sh=new THREE.Mesh(new THREE.CircleGeometry(2.3,20),new THREE.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:0,depthWrite:false}));sh.rotation.x=-Math.PI/2;WORLD.add(sh);
+  for(let q=0;q<6;q++){const i=fi(r2,0.21)+q*8,sh=new THREE.Mesh(new THREE.CircleGeometry(2.3,20),new THREE.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:0,depthWrite:false}));sh.rotation.x=-Math.PI/2;WORLD.add(sh);
     const ball=new THREE.Mesh(new THREE.SphereGeometry(1.0,14,10),mat(0xe53935));WORLD.add(ball);const th=[];
     for(const sd of[-1,1]){const ch=mkKid(WORLD,q*2+(sd>0?1:0));place(ch.root,i,sd*(GH_HALF-0.25),0);ch.root.rotation.y=ANG[i]+(sd>0?-Math.PI/2:Math.PI/2);th.push({ch,sd});G.blocks.push({i,lat:sd*(GH_HALF-0.25),hw:0.45,hd:0.45});}
     G.drops.push({q,i,ph:q*0.43,sh,ball,on:false,lat:0,th,msg:'퍽! 피구공에 맞았다~'});}
   {const vt=makeTex(64,64,(g,w,h)=>{for(let y=0;y<4;y++){g.fillStyle=y%2?'#e53935':'#1e88e5';g.fillRect(0,y*16,w,16);}g.fillStyle='#fff';g.fillRect(0,0,w,6);});
-   for(const u of[0.29,0.33])for(const l of[-1,0,1]){const i=fi(r2,u),m=new THREE.Mesh(BOX,new THREE.MeshLambertMaterial({map:vt}));m.scale.set(GH_HALF*2/3-0.3,1.0,1.6);place(m,i,l*GH_HALF*2/3,0.5);WORLD.add(m);G.blocks.push({i,lat:l*GH_HALF*2/3,hw:GH_HALF/3-0.15,hd:0.8,h:1.0,msg:'🤸 뜀틀! 점프로 넘어요'});}}
+   for(const u of[0.35,0.38])for(const l of[-1,0,1]){const i=fi(r2,u),m=new THREE.Mesh(BOX,new THREE.MeshLambertMaterial({map:vt}));m.scale.set(GH_HALF*2/3-0.3,1.0,1.6);place(m,i,l*GH_HALF*2/3,0.5);WORLD.add(m);G.blocks.push({i,lat:l*GH_HALF*2/3,hw:GH_HALF/3-0.15,hd:0.8,h:1.0,msg:'🤸 뜀틀! 점프로 넘어요'});}}
   const bball=sphereTex('#ff8c1a',(g,w,h)=>{g.strokeStyle='#222';g.lineWidth=3;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.moveTo(w/4,0);g.lineTo(w/4,h);g.moveTo(w*3/4,0);g.lineTo(w*3/4,h);g.stroke();});
-  [0.38,0.42].forEach((u,k)=>roller(fi(r2,u),new THREE.Mesh(new THREE.SphereGeometry(1.4,16,12),new THREE.MeshLambertMaterial({map:bball})),1.4,2.6,k*2.3,'🏀 농구공에 맞았다!'));
-  item(r2,0.25);item(r2,0.45);
+  [0.415,0.445].forEach((u,k)=>roller(fi(r2,u),new THREE.Mesh(new THREE.SphereGeometry(1.4,16,12),new THREE.MeshLambertMaterial({map:bball})),1.4,2.6,k*2.3,'🏀 농구공에 맞았다!'));
+  item(r2,0.17);item(r2,0.32);
   // ===== 쉬는 시간 =====
   addTeacher(fi(r2,0.5),0.6,2.9,0x81c784,0x2a2a2a);addTeacher(fi(r2,0.55),2.2,3.4,0xffb74d,0x6d4c41);
   // ===== 4교시 음악·미술 =====
   room(fi(r2,0.58),'🎵 음악실','#ef6c9a');
-  [-5.5,0,5.5].forEach(l=>{const i=fi(r2,0.62),c=trackPt(i,l,0),m=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,0.7,20),mat(0xe53935));m.position.set(c.x,c.y+0.35,c.z);
+  [-5.5,0,5.5].forEach(l=>{const i=fi(r2,0.61),c=trackPt(i,l,0),m=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,0.7,20),mat(0xe53935));m.position.set(c.x,c.y+0.35,c.z);
      const t=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,0.06,20),mat(0xfff6e0));t.position.y=0.37;m.add(t);const rim=new THREE.Mesh(new THREE.TorusGeometry(1.7,0.1,6,24),mat(0xffd23f));rim.rotation.x=Math.PI/2;rim.position.y=0.35;m.add(rim);WORLD.add(m);jumps.push({c,m,t:0,drum:1});});
   /* 🎹 피아노 건반 길: 건반이 파도처럼 솟았다 내려간다. 솟은 건반 앞에서는 점프! 건반을 밟으면 '도레미' 소리 */
-  {const i0=fi(r2,0.65),G2=[];for(let k=0;k<12;k++){const blk=k%7===2||k%7===6,m=new THREE.Mesh(BOX,mat(blk?0x222222:0xfafafa));m.scale.set(2*GH_HALF-0.2,1,1.3);WORLD.add(m);
+  {const i0=fi(r2,0.645),G2=[];for(let k=0;k<10;k++){const blk=k%7===2||k%7===6,m=new THREE.Mesh(BOX,mat(blk?0x222222:0xfafafa));m.scale.set(2*GH_HALF-0.2,1,1.3);WORLD.add(m);
      const sh=new THREE.Mesh(BOX,mat(blk?0xfafafa:0x222222));sh.scale.set(0.8,0.6,1.4);WORLD.add(sh);G2.push({i:i0+k*3,k,m,sh,h:0,blk});}G.keys=G2;}
-  [0.72,0.75].forEach((u,k)=>{const g=new THREE.Group(),hd=new THREE.Mesh(new THREE.SphereGeometry(0.9,12,10),mat(0x222222));hd.scale.set(1.2,0.85,1);hd.position.y=-0.6;g.add(hd);box(0.2,2.6,0.2,0x222222,0.95,0.6,0,g);box(0.9,0.3,0.2,0x222222,1.35,1.8,0,g);roller(fi(r2,u),g,1.3,2.4,k*1.6+0.5,'🎵 음표에 부딪혔다!');});
-  room(fi(r2,0.77),'🎨 미술실','#43a047');
+  [0.75,0.775].forEach((u,k)=>{const g=new THREE.Group(),hd=new THREE.Mesh(new THREE.SphereGeometry(0.9,12,10),mat(0x222222));hd.scale.set(1.2,0.85,1);hd.position.y=-0.6;g.add(hd);box(0.2,2.6,0.2,0x222222,0.95,0.6,0,g);box(0.9,0.3,0.2,0x222222,1.35,1.8,0,g);roller(fi(r2,u),g,1.3,2.4,k*1.6+0.5,'🎵 음표에 부딪혔다!');});
+  room(fi(r2,0.79),'🎨 미술실','#43a047');
   /* 🎨 물감 대포: 벽에 붙은 대포가 반대쪽으로 물감 공을 쏜다. 맞으면 화면이 알록달록! */
-  [[0.805,-1,0,0xe53935],[0.835,1,0.7,0x1e88e5],[0.865,-1,1.4,0xffd23f],[0.895,1,0.35,0x43a047]].forEach(([u,side,ph,col])=>{const i=fi(r2,u),g=new THREE.Group();place(g,i,side*(GH_HALF-0.4),0);WORLD.add(g);
+  [[0.88,-1,0,0xe53935],[0.905,1,0.7,0x1e88e5],[0.93,-1,1.4,0xffd23f]].forEach(([u,side,ph,col])=>{const i=fi(r2,u),g=new THREE.Group();place(g,i,side*(GH_HALF-0.4),0);WORLD.add(g);
      const c=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.7,1.8,14),mat(col));c.rotation.z=Math.PI/2;c.position.y=1.3;g.add(c);box(1,1,1.2,0x6d4c41,0,0.5,0,g);
      const ball=new THREE.Mesh(new THREE.SphereGeometry(0.7,12,10),mat(col));WORLD.add(ball);G.blocks.push({i,lat:side*(GH_HALF-0.4),hw:0.55,hd:0.65});G.cannons.push({i,side,ph,col,ball,lat:0,y:0,on:false});});
-  [[0.8,-GH_HALF+0.3,-3.6,0xe53935],[0.83,-1.6,1.6,0xffd23f],[0.86,3.6,GH_HALF-0.3,0x1e88e5]].forEach(([u,la,lb,col])=>{const i0=fi(r2,u),i1=i0+14;strip(i0,i1-i0,la,lb,0.05,new THREE.MeshLambertMaterial({color:col,side:THREE.DoubleSide}),1);G.paints.push({i0,i1,la,lb,k:0.45,col});});
-  spin(fi(r2,0.93),-1,1.2,0x8d6a4a,0xff6fa8,'🖌️ 큰 붓에 걸렸다! 점프로 넘어요');
-  item(r2,0.66);item(r2,0.97);
+  [[0.8,-GH_HALF+0.3,-3.6,0xe53935],[0.81,-1.6,1.6,0xffd23f],[0.82,3.6,GH_HALF-0.3,0x1e88e5]].forEach(([u,la,lb,col])=>{const i0=fi(r2,u),i1=i0+14;strip(i0,i1-i0,la,lb,0.05,new THREE.MeshLambertMaterial({color:col,side:THREE.DoubleSide}),1);G.paints.push({i0,i1,la,lb,k:0.45,col});});
+  spin(fi(r2,0.965),-1,1.2,0x8d6a4a,0xff6fa8,'🖌️ 큰 붓에 걸렸다! 점프로 넘어요');
+  item(r2,0.725);item(r2,0.86);
   // ===== 급식 가는 길 (계단 대신 선생님) =====
   {const a=r2[1],b=r3[0];addTeacher(Math.round(a+(b-a)*0.35),0.3,3,0xba68c8,0x3a2a2a);addTeacher(Math.round(a+(b-a)*0.7),1.9,2.6,0x4fc3f7,0x5a3a28);}
   // ===== 급식 시간 =====
   room(fi(r3,0.03),'🍚 급식실','#fb8c00');
-  for(let q=0;q<10;q++){const ch=mkKid(WORLD,q);G.kids.push({ch,i:fi(r3,0.06)+q*6,ph:q*1.3,per:2.2+(q%3)*0.5,amp:GH_HALF-1.4,lat:0});}
+  for(let q=0;q<10;q++){const ch=mkKid(WORLD,q);G.kids.push({ch,i:fi(r3,0.05)+q*5,ph:q*1.3,per:2.2+(q%3)*0.5,amp:GH_HALF-1.4,lat:0});}
   [[0.22,-6.4,0x7cc95a,'🥬 커다란 양배추가 굴러왔다!',1.6],[0.24,0,0xe53935,'🍅 커다란 토마토가 굴러왔다!',1.4],[0.26,6.4,0xff8c1a,'🎃 커다란 호박이 굴러왔다!',1.7],[0.3,-3.2,0x9c27b0,'🍆 커다란 가지가 굴러왔다!',1.3],[0.32,3.2,0x8bc34a,'🥦 커다란 브로콜리가 굴러왔다!',1.5]].forEach(([u,lat,col,msg,rad],k)=>{
     const m=new THREE.Mesh(new THREE.SphereGeometry(rad,14,10),mat(col));if(col===0x9c27b0)m.scale.set(1,1,1.6);WORLD.add(m);G.rollers.push({i0:fi(r3,0.21),i1:fi(r3,0.37),lat,lat0:lat,ph:k*9,spd:15,m,rad,msg,pos:0});});
-  {const i0=fi(r3,0.38),i1=fi(r3,0.42);strip(i0,i1-i0,-GH_HALF,GH_HALF,0.04,new THREE.MeshLambertMaterial({color:0xffcc80,transparent:true,opacity:0.6}),1);G.icy.push([i0,i1,'🍲 쏟아진 국! 미끄러워요']);}
-  {const g=new THREE.Group();WORLD.add(g);box(2.4,1.2,1.6,0xb0bec5,0,0.9,0,g);box(2,0.5,1.2,0xffffff,0,1.75,0,g);G.carts.push({i:fi(r3,0.43),ph:1,g,lat:0,msg:'쿵! 배식 카트 조심!'});}
-  item(r3,0.2);item(r3,0.44);
+  {const i0=fi(r3,0.385),i1=fi(r3,0.41);strip(i0,i1-i0,-GH_HALF,GH_HALF,0.04,new THREE.MeshLambertMaterial({color:0xffcc80,transparent:true,opacity:0.6}),1);G.icy.push([i0,i1,'🍲 쏟아진 국! 미끄러워요']);}
+  {const g=new THREE.Group();WORLD.add(g);box(2.4,1.2,1.6,0xb0bec5,0,0.9,0,g);box(2,0.5,1.2,0xffffff,0,1.75,0,g);G.carts.push({i:fi(r3,0.44),ph:1,g,lat:0,msg:'쿵! 배식 카트 조심!'});}
+  item(r3,0.18);
   // ===== 쉬는 시간 =====
   addTeacher(fi(r3,0.48),2.6,3.2,0x6d8fd8,0x2a2a2a);addTeacher(fi(r3,0.53),0.9,2.8,0xe57373,0x3a2a2a);
   // ===== 청소 시간 =====
@@ -922,19 +922,19 @@ function buildSchool(){
      const cl=new THREE.Mesh(new THREE.SphereGeometry(3,14,10),new THREE.MeshLambertMaterial({color:0xd7ccc8,transparent:true,opacity:0,depthWrite:false}));cl.position.y=1.6;f.add(cl);G.puffs.push({i,lat,ph:k*0.9+0.4,cl,r:3,msg:'에취! 분필 먼지다~'});});
   [[0.66,-1],[0.69,1],[0.72,-1]].forEach(([u,s])=>{const i=fi(r3,u),m=new THREE.Mesh(BOX,[mat(0x45618f),mat(0x45618f),mat(0x45618f),mat(0x45618f),new THREE.MeshLambertMaterial({map:T.locker}),new THREE.MeshLambertMaterial({map:T.locker})]);m.scale.set(GH_HALF,3.2,1.2);place(m,i,s*GH_HALF/2,1.6);WORLD.add(m);G.blocks.push({i,lat:s*GH_HALF/2,hw:GH_HALF/2,hd:0.6});});
   /* 🧹 큰 빗자루: 천장에 매달려 좌우로 쓸어 낸다 (망치와 같은 방식) */
-  for(const [u,ph,l] of[[0.76,0,-GH_HALF/2],[0.76,Math.PI,GH_HALF/2],[0.79,1.6,-GH_HALF/2],[0.79,1.6+Math.PI,GH_HALF/2]]){const i=fi(r3,u),p=trackPt(i,l,0),H=makeHammer(p.x,p.y,p.z,ANG[i],GH_HALF+0.2,ph,2.4,1.1,6);
+  for(const [u,ph,l] of[[0.77,0,-GH_HALF/2],[0.77,Math.PI,GH_HALF/2],[0.795,1.6,-GH_HALF/2],[0.795,1.6+Math.PI,GH_HALF/2]]){const i=fi(r3,u),p=trackPt(i,l,0),H=makeHammer(p.x,p.y,p.z,ANG[i],GH_HALF+0.2,ph,2.4,1.1,6);
     const hd=H.arm.children[1];hd.children.forEach((m,q)=>{if(q===0){m.material=mat(0xf2c14e);m.scale.set(1.4,1.3,0.9);}else m.visible=false;});H.msg='슥삭! 빗자루에 쓸려 갔다~';G.hammers.push(H);}
-  {const i0=fi(r3,0.82),i1=fi(r3,0.87);strip(i0,i1-i0,-GH_HALF,GH_HALF,0.04,new THREE.MeshLambertMaterial({color:0xbfeaff,transparent:true,opacity:0.5,emissive:0x2a5a7a}),1);G.icy.push([i0,i1,'💧 물걸레 바닥! 미끄러워요']);
+  {const i0=fi(r3,0.825),i1=fi(r3,0.85);strip(i0,i1-i0,-GH_HALF,GH_HALF,0.04,new THREE.MeshLambertMaterial({color:0xbfeaff,transparent:true,opacity:0.5,emissive:0x2a5a7a}),1);G.icy.push([i0,i1,'💧 물걸레 바닥! 미끄러워요']);
    for(const i of[i0-4,i1-6]){const g=new THREE.Group();place(g,i,GH_HALF-1.2,0);WORLD.add(g);const c=new THREE.Mesh(new THREE.ConeGeometry(0.6,1.6,4),mat(0xffd400));c.position.y=0.8;g.add(c);}}
-  spin(fi(r3,0.845),-1,0.8,0x8d6a4a,0xf4f4f4,'대걸레에 걸렸다! 점프로 넘어요');
+  spin(fi(r3,0.875),-1,0.8,0x8d6a4a,0xf4f4f4,'대걸레에 걸렸다! 점프로 넘어요');
   /* 🗑️ 굴러다니는 쓰레기통 */
   {const tt=makeTex(64,64,(g,w,h)=>{g.fillStyle='#2e7d32';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='bold 30px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('♻',w/2,h/2);});
-   [0.89,0.915].forEach((u,k)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,2.2,16),new THREE.MeshLambertMaterial({map:tt}));m.geometry.rotateX(Math.PI/2);roller(fi(r3,u),m,1.2,2.6,k*2+0.7,'🗑️ 쓰레기통에 부딪혔다!');});}
+   [0.905].forEach((u,k)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,2.2,16),new THREE.MeshLambertMaterial({map:tt}));m.geometry.rotateX(Math.PI/2);roller(fi(r3,u),m,1.2,2.6,k*2+0.7,'🗑️ 쓰레기통에 부딪혔다!');});}
   /* 🪣 물 양동이: 파란 그림자가 커지면 위에서 물이 쏟아진다 */
-  for(let q=0;q<6;q++){const sh=new THREE.Mesh(new THREE.CircleGeometry(2.3,20),new THREE.MeshBasicMaterial({color:0x2f8bff,transparent:true,opacity:0,depthWrite:false}));sh.rotation.x=-Math.PI/2;WORLD.add(sh);
-    const ball=new THREE.Group();WORLD.add(ball);box(1.6,1.4,1.6,0x1e88e5,0,0,0,ball);box(1.7,0.2,1.7,0xbbdefb,0,0.7,0,ball);G.drops.push({q:q+20,i:fi(r3,0.93)+q*5,ph:q*0.45,sh,ball,on:false,lat:0,msg:'첨벙! 양동이 물을 뒤집어썼다~',col:0x2f8bff});}
-  [[0.995,3]].forEach(([u,ph])=>{const g=new THREE.Group();WORLD.add(g);box(2.4,1.2,1.6,0x3a8fd8,0,0.9,0,g);box(0.9,0.7,0.9,0xffd23f,0.5,1.8,0,g);box(0.12,1.6,0.12,0x8d6a4a,-0.8,2.1,0,g);G.carts.push({i:fi(r3,u),ph,g,lat:0,msg:'쿵! 청소 카트 조심!'});});
-  item(r3,0.64);item(r3,0.88);
+  for(let q=0;q<4;q++){const sh=new THREE.Mesh(new THREE.CircleGeometry(2.3,20),new THREE.MeshBasicMaterial({color:0x2f8bff,transparent:true,opacity:0,depthWrite:false}));sh.rotation.x=-Math.PI/2;WORLD.add(sh);
+    const ball=new THREE.Group();WORLD.add(ball);box(1.6,1.4,1.6,0x1e88e5,0,0,0,ball);box(1.7,0.2,1.7,0xbbdefb,0,0.7,0,ball);G.drops.push({q:q+20,i:fi(r3,0.955)+q*5,ph:q*0.45,sh,ball,on:false,lat:0,msg:'첨벙! 양동이 물을 뒤집어썼다~',col:0x2f8bff});}
+  [[0.93,3]].forEach(([u,ph])=>{const g=new THREE.Group();WORLD.add(g);box(2.4,1.2,1.6,0x3a8fd8,0,0.9,0,g);box(0.9,0.7,0.9,0xffd23f,0.5,1.8,0,g);box(0.12,1.6,0.12,0x8d6a4a,-0.8,2.1,0,g);G.carts.push({i:fi(r3,u),ph,g,lat:0,msg:'쿵! 청소 카트 조심!'});});
+  item(r3,0.64);item(r3,0.745);
   // 교시 표지판
   const ZC=['','#3a7bd5','#777','#5c6bc0','#777','#43a047','#777','#ef6c9a','#777','#fb8c00','#777','#00897b','#e53935'];
   for(const [i0,z] of ZB){if(!CH[z]&&z!==12)continue;const g=new THREE.Group();place(g,Math.min(N-2,i0+6),0,0);WORLD.add(g);const m=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.4),new THREE.MeshBasicMaterial({map:signTex(ZN[z],ZC[z],'#fff')}));m.position.y=6.3;m.rotation.y=Math.PI;g.add(m);for(const x of[-2.6,2.6])box(0.12,1.2,0.12,0x777777,x,6.6,0,g);}
@@ -990,7 +990,7 @@ function schoolWorld(wt,dt){const M=MAP,pv=spectating||!player?null:player;
 function schoolTraps(r,tag,big,dt){const i=r.idx,M=MAP;r.icy=false;dt=dt||1/60;r.mgCool=Math.max(0,(r.mgCool||0)-dt);
   for(const V of M.rollers){if(Math.abs(V.pos-i)>8)continue;const [fo,la]=local(r,Math.round(V.pos));if(!big&&r.hitCool<=0&&Math.abs(fo)<V.rad+0.5&&Math.abs(la-V.lat)<V.rad+0.5&&r.y<V.rad*1.8){r.hitCool=0.9;if(hit(r,0.5)){r.kx=-TG[i].x*18;r.kz=-TG[i].z*18;r.vy=6;r.grounded=false;burst(v3(r.pos.x,(1.2)+(r.gy||0),r.pos.z),V.m.material.color.getHex(),12);if(tag)toast(V.msg);}}}
   for(const K of M.kids){if(Math.abs(K.i-i)>4)continue;const [fo,la]=local(r,K.i);if(!big&&r.hitCool<=0&&Math.abs(fo)<1.1&&Math.abs(la-K.lat)<1.2&&r.y<2){r.hitCool=0.6;if(hit(r,0.3)){const sd=Math.sign(la-K.lat)||1;r.kx=-TG[i].x*14+NM[i].x*sd*10;r.kz=-TG[i].z*14+NM[i].z*sd*10;r.vy=4;r.grounded=false;burst(v3(r.pos.x,(1.2)+(r.gy||0),r.pos.z),0xffd23f,8);if(tag)toast('앗! 친구와 부딪혀 튕겨 나갔다');}}}
-  for(const Mg of M.magnets){if(!Mg.on||big||Math.abs(Mg.i-i)>16)continue;const [fo,la]=local(r,Mg.i),near=clamp(1-Math.abs(fo)/8,0,1);if(near<=0)continue;
+  for(const Mg of M.magnets){if(!Mg.on||big||Math.abs(Mg.i-i)>16)continue;const [fo,la]=local(r,Mg.i),near=clamp(1-Math.abs(fo)/6,0,1);if(near<=0)continue;
     const d=Mg.side*(GH_HALF-0.55)-la,v=(5+9*clamp(1-Math.abs(d)/(2*GH_HALF),0,1))*near;r.pos.x+=NM[Mg.i].x*Mg.side*v*dt;r.pos.z+=NM[Mg.i].z*Mg.side*v*dt;
     if(Math.abs(d)<1.0&&Math.abs(fo)<2.6&&r.mgCool<=0&&!(r.frz>0)){r.frz=0.9;r.mgCool=2.2;r.speed=0;burst(v3(r.pos.x,(1.4)+(r.gy||0),r.pos.z),0xff5252,14);if(tag)toast('철컥! 자석에 딱 붙었다! 🧲',1200);}
     else if(tag&&!r.mgT){r.mgT=1;toast('🧲 으아아~ 자석에 끌려간다!',900);}}
