@@ -1245,7 +1245,7 @@ function updateRacer(r,dt){actor=r;
     let wd=Math.abs(wrapA(r.h-(r.sc>=0&&bridges[r.sc]?bridgeAng(bridges[r.sc],r.scU||0):ANG[r.idx])));
     if(r.sc<0)for(const B of bridges){const q=bridgeLocal(B,r.pos.x,r.pos.z);if(q.u>-12&&q.u<1&&Math.abs(q.v)<4)wd=Math.min(wd,Math.abs(wrapA(r.h-B.ang)));} // 지름길 입구로 향하는 건 역주행이 아니다
     r.wrongWay=racing&&wd>1.6; // 역주행: 코스 방향과 90° 넘게 반대로 향하면
-    if(r.wrongWay)throttle=0; // 거꾸로는 달릴 수 없다 (돌아서면 다시 달린다)
+    // 역주행이어도 움직일 수는 있다 (사물함 등에 걸렸을 때 빠져나오도록). 경고만 하고, 아이템은 못 먹는다.
   } else {
     const a=r.ai||(r.ai={lane:clamp(r.lat,-6,6),laneT:2,skill:0.8,spd:0.95,itemT:0,lastObs:null,jcool:0});
     a.laneT-=dt;a.jcool-=dt;
@@ -1442,7 +1442,7 @@ function interact(r,dt){
   if(!onB)for(const b of boosts){if(wrap(r.idx-b.i)<=8&&Math.abs(r.lat-b.lat)<BOOST_HW+0.1&&r.y<0.4){if(tag&&r.boost<0.3)toast('부스트!');r.boost=Math.max(r.boost,1.3);}}
   if(!onB&&!big)for(const s of slimes){if(wrap(r.idx-s.i)<=s.len&&r.lat>=s.la&&r.lat<=s.lb&&r.y<0.25)r.inSlime=true;}
   for(const j of jumps){if(Math.hypot(r.pos.x-j.c.x,r.pos.z-j.c.z)<1.8&&r.y<0.3){r.vy=15;r.grounded=false;j.t=0.3;if(tag)toast(j.drum?'둥! 큰북 점프!':'슝~ 점프대!');}}
-  for(let k=0;k<itemBoxes.length;k++){const b=itemBoxes[k];if(b.cd>0)continue;if(Math.hypot(r.pos.x-b.p.x,r.pos.z-b.p.z)<1.3&&r.y<2.2){takeBox(k);if(mode==='net')sendEvent({t:'x',k});
+  for(let k=0;k<itemBoxes.length;k++){const b=itemBoxes[k];if(b.cd>0)continue;if(Math.hypot(r.pos.x-b.p.x,r.pos.z-b.p.z)<1.3&&r.y<2.2&&!r.wrongWay){takeBox(k);if(mode==='net')sendEvent({t:'x',k});
     if(!r.item){r.item=rollItem(r);if(r.isPlayer){r.rollT=0.8;}else if(r.ai)r.ai.itemT=rnd(0.8,3);}}}
 }
 function takeBox(k){const b=itemBoxes[k];if(!b)return;b.cd=3;b.m.visible=false;burst(b.p,0xffd23f,8);}
