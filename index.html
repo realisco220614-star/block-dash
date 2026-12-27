@@ -29,6 +29,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd8ff;font-family:'J
 #rejoinBtn.hidden{display:none}
 #endBtn.play{bottom:auto;top:104px;font-size:15px;padding:6px 12px}
 .hostPlayLbl{cursor:pointer;font-size:18px}.hostPlayLbl input{width:20px;height:20px;vertical-align:-3px;margin-right:4px}
+#quitBtn{position:fixed;left:12px;top:104px;z-index:6;border:0;border-radius:12px;padding:6px 12px;background:rgba(30,20,70,.6);color:#fff;font:inherit;font-size:15px;cursor:pointer}
+@media (max-height:520px),(max-width:520px){#quitBtn{top:68px;font-size:13px;padding:4px 9px}}
 #endBtn{position:fixed;left:12px;bottom:12px;z-index:6;border:0;border-radius:14px;padding:10px 16px;background:#ff5a5a;color:#fff;font:inherit;font-size:19px;box-shadow:0 4px 0 #c43a3a;cursor:pointer}
 #btnItem{right:132px;bottom:84px;width:86px;height:86px;background:#7c5cff;box-shadow:0 6px 0 #5236c9;font-size:15px}
 #btnItem b{font-size:38px;line-height:1.05;min-height:40px}
@@ -202,6 +204,7 @@ body.portraitOk #rotate{display:none!important}
 <div id="joyZone" class="hidden"></div>
 <div id="joyBase" class="hidden"><div id="joyKnob"></div></div>
 <button id="endBtn" class="hidden">⏹ 경기 끝내기</button>
+<button id="quitBtn" class="hidden">🏠 처음으로</button>
 <button id="sndBtn" class="hidden" aria-label="배경음악 켜기/끄기">🔊</button>
 <button id="btnItem" class="btn hidden"><b id="itemIcon"></b>아이템</button>
 <button id="btnTackle" class="btn hidden off"><b id="abIcon">🏈</b><span id="abName">태클</span><i class="cd"></i><span class="cdn"></span></button>
@@ -1066,11 +1069,13 @@ let retireShown='';
 function retireTick(){const el=$('retireCd');let txt='';
   const ww=!!(player&&player.wrongWay&&state==="race"&&!player.finished&&!player.retired&&!player.falling&&!(player.stun>0)&&!(player.down>0));retireTick.wwT=ww?(retireTick.wwT||0)+1:0;
   const wws=retireTick.wwT>8;if(wws!==retireTick.wws){retireTick.wws=wws;$('wrongWay').classList.toggle('hidden',!wws);}
+  const qb=mode==='solo'&&(state==='race'||state==='count');if(qb!==retireTick.qb){retireTick.qb=qb;$('quitBtn').classList.toggle('hidden',!qb);}
   const eb=mode==='net'&&room.isHost&&(state==='race'||state==='count')?(player?2:1):0;if(eb!==retireTick.eb){retireTick.eb=eb;$('endBtn').classList.toggle('hidden',!eb);$('endBtn').classList.toggle('play',eb===2);}
   if(state==='race'){const ff=firstFinish();if(ff>=0){const left=ff+RETIRE_S-raceTime;
     if(left>0&&!(player&&player.finished))txt='⏱ 리타이어까지 '+Math.ceil(left);
     if(left<=0&&player&&!player.finished&&!player.retired){player.retired=true;player.item=null;updateItemUI();const bn=$('banner');bn.textContent='😵 RETIRE';bn.classList.remove('hidden');setTimeout(()=>bn.classList.add('hidden'),2500);toast('시간 안에 못 들어왔어요… 리타이어!',2500);}
-    if(mode==='solo'&&(left<=-0.3||racers.every(r=>r.finished))){startCeremony(ranking(),true);txt='';}}}
+    if(mode==='solo'&&player&&player.finished&&raceTime>player.finishTime+2.5&&state==='race'){startCeremony(ranking(),false);txt='';} // 혼자 연습: 내가 들어오면 끝
+    else if(mode==='solo'&&(left<=-0.3||racers.every(r=>r.finished))){startCeremony(ranking(),true);txt='';}}}
   if(txt!==retireShown){retireShown=txt;el.textContent=txt;el.classList.toggle('hidden',!txt);el.classList.toggle('hurry',!!txt&&/ [1-3]$/.test(txt));}}
 const SLOT=k=>{const row=Math.floor(k/5);return [MAP.kind==='sky'?N-6-row*8:MAP.start-6-row*8,((k%5)-2)*3.6+(row%2?1.8:0)];}; // 한 줄 5명 × 4줄, 줄마다 엇갈리게
 function clearRace(){
@@ -1941,6 +1946,7 @@ $('botMinus').onclick=()=>setBots((room.meta.bots||0)-1);$('botPlus').onclick=()
 $('hostClose').onclick=closeRoom;
 $('hostPlay').onchange=e=>{if(!room.isHost)return;room.hostPlay=e.target.checked;try{localStorage.setItem('blockdash.hostPlay',room.hostPlay?'1':'0');}catch(_){} // 선생님도 학생처럼 참가 (선생님 기기는 계속 방장 역할)
   if(room.hostPlay)writeMe();else if(room.me){room.me.onDisconnect().cancel();room.me.remove().catch(()=>{});room.me=null;}};
+$('quitBtn').onclick=e=>{e.stopPropagation();if(mode!=='solo')return;clearRace();state='menu';setPlayUI(false);setSpecUI(false);$('count').style.display='none';$('startHint').classList.add('hidden');$('quitBtn').classList.add('hidden');retireTick.qb=false;showScreen('menu');};
 $('endBtn').onclick=()=>{const m=room.meta;if(!room.isHost||!m||m.state!=='count')return;
   if(!confirm('지금 경기를 끝낼까요?\n아직 못 들어온 친구는 지금 달리던 순서대로 순위가 정해져요.'))return;
   const rk=ranking();room.ref.child('meta').update({state:'result',results:{o:rk.map(r=>r.uid),f:rk.map(r=>r.finished?r2(r.finishTime):-1)}}).catch(e=>toast(netErrText(e)));};
