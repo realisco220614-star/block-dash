@@ -544,11 +544,13 @@ const GY=(x,z)=>MAP.kind==='sky'?0:PY[nearestAll(x,z)];
 // ============================================================
 //  고스트 하우스: 성 1층 → 2층 → 옥상(밤, 보름달). 한 방향 코스, 떨어지는 곳은 구멍뿐.
 // ============================================================
-const GH_STEP=0.5,GH_L=255,GH_A=11,GH_R=30,GH_HALF=8.5,GH_RAMP=70,GH_PK=90; // 고스트 하우스 길 폭은 17 (스카이러닝 20)
+const GH_STEP=0.5,GH_L=255,GH_A=11,GH_R=30,GH_HALF=8.5,GH_RAMP=70,GH_PK=110,PK_S=2*GH_HALF+2.4; // PK_S: 갈림길 길 사이 간격 = 외나무다리 3개 사이 간격 // 고스트 하우스 길 폭은 17 (스카이러닝 20)
 // 갈림길: 입구는 길 하나를 셋으로 나눈 좁은 문, 안으로 들어가면 길마다 층 길과 같은 폭으로 넓어진다 (나올 때 다시 모인다)
-function forkU(F,i){if(i<F.da||i>F.db)return -1;let u=Math.min((i-F.da-4)/28,(F.db-4-i)/28);u=clamp(u,0,1);return u*u*(3-2*u);}
+function forkU(F,i){if(i<F.da||i>F.db)return -1;let u=Math.min((i-F.da-4)/28,F.openEnd?1:(F.db-4-i)/28); /* openEnd: 나오는 쪽이 넓은 채로 끝난다 (외나무다리 3개로 이어짐) */u=clamp(u,0,1);return u*u*(3-2*u);}
 function laneC(F,ln,i){const u=Math.max(0,forkU(F,i));return (ln-2)*((1-u)*2*GH_HALF/3+u*(2*GH_HALF+2.4));}
 function laneH(F,i){const u=Math.max(0,forkU(F,i));return (1-u)*(GH_HALF/3-0.55)+u*GH_HALF;}
+function pkNear(lat){return lat<-PK_S/2?-PK_S:lat>PK_S/2?PK_S:0;} // 가장 가까운 외나무다리 가운데
+function mergeHalf(i){const M=MAP,u=clamp((i-M.pk1)/(M.mg1-M.pk1),0,1),e=u*u*(3-2*u);return (PK_S+2.6)*(1-e)+GH_HALF*e;} // 외나무다리 3개가 하나로 모이는 길의 반폭
 function ribbon(i0,i1,fa,fb,ya,yb,material,vRep){const pos=[],uv=[],ind=[],len=i1-i0;
   for(let k=0;k<=len;k++){const i=i0+k,a=trackPt(i,fa(i),ya),b=trackPt(i,fb(i),yb);pos.push(a.x,a.y,a.z,b.x,b.y,b.z);const v=k/len*(vRep||1);uv.push(0,v,1,v);if(k<len){const q=k*2;ind.push(q,q+2,q+1,q+1,q+2,q+3);}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ind);g.computeVertexNormals();
@@ -607,7 +609,7 @@ function buildGhost(){
   const ix=k=>Math.round(cum[k]/GH_STEP);LAP_LEN=N*GH_STEP;
   const G={start:ix(mark.start),f1:[ix(mark.start),ix(mark.f1e)],f2:[ix(mark.k1b),ix(mark.f2e)],f3:[ix(mark.k2b),ix(mark.f3e)],forks:[{a:ix(mark.k1a),b:ix(mark.k1b)},{a:ix(mark.k2a),b:ix(mark.k2b)}]};
   G.finish=G.f3[1]+20;G.f3start=G.f3[0];
-  G.pk0=ix(mark.k2b)+8;G.pk1=G.pk0+92;G.plats=[0,1,2,3].map(k=>[G.pk1+k*18,G.pk1+k*18+10]);G.jp1=G.pk1+64;G.roof0=ix(mark.pk); /* 외나무다리 46칸, 발판 5칸×4 (사이 4칸) */
+  G.forks[1].openEnd=true;G.pk0=G.forks[1].b-2;G.pk1=G.pk0+92;G.mg1=G.pk1+30;G.plats=[0,1,2,3].map(k=>[G.mg1+4+k*18,G.mg1+4+k*18+10]);G.jp1=G.plats[3][1];G.roof0=ix(mark.pk); /* 갈림길 길마다 외나무다리 46칸 → 15칸 동안 하나로 모임 → 발판 5칸×4 (사이 4칸) */
   G.forks.forEach(F=>{F.da=F.a+6;F.db=F.b-2;});
   minX=1e9;maxX=-1e9;minZ=1e9;maxZ=-1e9;P.forEach(p=>{minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);});
   CX=(minX+maxX)/2;CZ=(minZ+maxZ)/2;POD={x:CX,z:maxZ+62};
@@ -617,14 +619,14 @@ function buildGhost(){
   const mFloor=new THREE.MeshLambertMaterial({map:T.floor,side:THREE.DoubleSide}),mStair=new THREE.MeshLambertMaterial({map:T.stair,side:THREE.DoubleSide}),mRoof=new THREE.MeshLambertMaterial({map:T.roof,side:THREE.DoubleSide});
   const mWall=new THREE.MeshLambertMaterial({map:T.wall,side:THREE.DoubleSide}),mUnder=new THREE.MeshLambertMaterial({color:0x1a1522,side:THREE.DoubleSide});
   const seg=(a,b,m,vrep)=>strip(a,b-a,-GH_HALF,GH_HALF,0.02,m,(b-a)*GH_STEP/vrep);
-  const F0=G.forks[0],F1=G.forks[1];seg(0,F0.a,mFloor,20);seg(F0.a,F0.da,mStair,6);seg(F0.db,F0.b,mStair,6);seg(F0.b,F1.a,mFloor,20);seg(F1.a,F1.da,mStair,6);seg(F1.db,F1.b,mStair,6);seg(F1.b,G.pk0,mRoof,20);seg(G.jp1,N-1,mRoof,20);
+  const F0=G.forks[0],F1=G.forks[1];seg(0,F0.a,mFloor,20);seg(F0.a,F0.da,mStair,6);seg(F0.db,F0.b,mStair,6);seg(F0.b,F1.a,mFloor,20);seg(F1.a,F1.da,mStair,6);seg(G.jp1,N-1,mRoof,20);
   strip(0,G.pk0,-GH_HALF,GH_HALF,-2.5,mUnder,1);strip(G.jp1,N-1-G.jp1,-GH_HALF,GH_HALF,-2.5,mUnder,1);
   const indoorEnd=G.forks[1].b;
   for(const s of[-1,1]){for(const [p,q] of[[0,F0.da],[F0.db,F1.da],[F1.db,indoorEnd]])strip(p,q-p,s*(GH_HALF+0.3),s*(GH_HALF+0.3),7.5,mWall,(q-p)*GH_STEP/8,-2.5); // 성 안 벽 (높이 7.5, 갈림길 안은 따로)
-    for(const [p0,p1] of[[indoorEnd-1,G.pk0],[G.jp1,N-1]])strip(p0,p1-p0,s*(GH_HALF+0.3),s*(GH_HALF+0.3),1.3,mWall,(p1-p0)*GH_STEP/8,-14);} // 외나무다리 구간은 벽 없이 허공 // 옥상 성벽 (낮음) + 아래로 성 외벽
+    for(const [p0,p1] of[[G.jp1,N-1]])strip(p0,p1-p0,s*(GH_HALF+0.3),s*(GH_HALF+0.3),1.3,mWall,(p1-p0)*GH_STEP/8,-14);} // 외나무다리 구간은 벽 없이 허공 // 옥상 성벽 (낮음) + 아래로 성 외벽
   // 터널 천장 (2층 → 옥상 갈림길) 과 출구 아치
   strip(F1.a,F1.da-F1.a,-GH_HALF-0.4,GH_HALF+0.4,7.5,mUnder,1);strip(F1.db,F1.b-F1.db,-GH_HALF-0.4,GH_HALF+0.4,7.5,mUnder,1);
-  {const g=new THREE.Group();place(g,G.forks[1].b,0,0);WORLD.add(g);box(2,9,2,0x3b3247,-GH_HALF-0.6,4.5,0,g);box(2,9,2,0x3b3247,GH_HALF+0.6,4.5,0,g);box(2*GH_HALF+3.2,2,2,0x3b3247,0,8.6,0,g);}
+  {const g=new THREE.Group();place(g,G.pk0,0,0);WORLD.add(g);const X=PK_S+GH_HALF+0.9;box(2,9,2,0x3b3247,-X-0.1,4.5,0,g);box(2,9,2,0x3b3247,X+0.1,4.5,0,g);box(2*X+2.2,2,2,0x3b3247,0,8.6,0,g);} // 터널 출구 (넓은 아치)
   // 옥상 성벽 위 톱니(총안) + 등불
   {const n=Math.floor((N-indoorEnd)/5)*2,me=new THREE.InstancedMesh(BOX,mat(0x4a4260),n+2),d=new THREE.Object3D();let c=0;const lp=[];
    for(let i=indoorEnd+2;i<N-2&&c<n;i+=5)for(const s of[-1,1]){if(i>=G.pk0-2&&i<=G.jp1+2)continue;const p=trackPt(i,s*(GH_HALF+0.3),1.75);d.position.copy(p);d.rotation.set(0,ANG[i],0);d.scale.set(1.1,0.9,1.4);d.updateMatrix();me.setMatrixAt(c++,d.matrix);if(i%40<5)lp.push(p.x,p.y+1,p.z);}
@@ -690,14 +692,17 @@ function buildGhost(){
     if(f0!==floors[0])addItemRow((f0+70+0.5)/N,qMatG);} /* 2층은 갈림길을 나와 도끼 전까지도 길어서 한 줄 더 */
   { // 외나무다리 · 점프 발판 · 망치 · 아래 허공
    const wood=new THREE.MeshLambertMaterial({map:T.plank,side:THREE.DoubleSide}),stone=new THREE.MeshLambertMaterial({map:T.roof,side:THREE.DoubleSide}),dark=mat(0x2a2033);
-   strip(G.pk0,G.pk1-G.pk0,-1.3,1.3,0.03,wood,(G.pk1-G.pk0)*GH_STEP/4);strip(G.pk0,G.pk1-G.pk0,-1.3,-1.3,0.03,mat(0x4a2e1c),1,-0.6);strip(G.pk0,G.pk1-G.pk0,1.3,1.3,0.03,mat(0x4a2e1c),1,-0.6);
-   for(let i=G.pk0+8;i<G.pk1;i+=22){const p=trackPt(i,0,-6);box(0.6,12,0.6,0x3a2a22,p.x,p.y,p.z,WORLD);}
+   for(const c of[-PK_S,0,PK_S]){strip(G.pk0,G.pk1-G.pk0,c-1.3,c+1.3,0.03,wood,(G.pk1-G.pk0)*GH_STEP/4);strip(G.pk0,G.pk1-G.pk0,c-1.3,c-1.3,0.03,mat(0x4a2e1c),1,-0.6);strip(G.pk0,G.pk1-G.pk0,c+1.3,c+1.3,0.03,mat(0x4a2e1c),1,-0.6);
+     for(let i=G.pk0+8;i<G.pk1;i+=22){const p=trackPt(i,c,-6);box(0.6,12,0.6,0x3a2a22,p.x,p.y,p.z,WORLD);}}
+   const mh=i=>{const u=clamp((i-G.pk1)/(G.mg1-G.pk1),0,1),e=u*u*(3-2*u);return (PK_S+2.6)*(1-e)+GH_HALF*e;}; // 외나무다리 3개 → 하나로 모이는 길
+   ribbon(G.pk1,G.mg1,i=>-mh(i),i=>mh(i),0.03,0.03,stone,(G.mg1-G.pk1)*GH_STEP/8);strip(G.mg1,G.plats[0][0]-G.mg1,-GH_HALF,GH_HALF,0.03,stone,1);
+   ribbon(G.pk1,G.mg1,i=>-mh(i),i=>mh(i),-2.5,-2.5,mUnder,1);strip(G.mg1,G.plats[0][0]-G.mg1,-GH_HALF,GH_HALF,-2.5,mUnder,1);
+   for(const sd of[-1,1]){ribbon(G.pk1,G.mg1,i=>sd*(mh(i)+0.3),i=>sd*(mh(i)+0.3),1.3,-14,mWall,1);strip(G.mg1,G.plats[0][0]-G.mg1,sd*(GH_HALF+0.3),sd*(GH_HALF+0.3),1.3,mWall,1,-14);}
+   {const g=new THREE.Group();place(g,G.pk1,0,0);WORLD.add(g);for(const c of[-PK_S/2,PK_S/2])box(PK_S-3.2,16,1,0x2c2638,c,-8,0.5,g);} // 다리 사이 벽면
    for(const [a,b] of G.plats){strip(a,b-a,-2.2,2.2,0.03,stone,1);const p=trackPt((a+b)/2,0,-1.6);const bk=box(4.4,3.2,(b-a)*GH_STEP,0x3d3550,p.x,p.y,p.z,WORLD);bk.rotation.y=ANG[a];}
-   for(const i of[G.pk0,G.jp1]){const g=new THREE.Group();place(g,i,0,0);WORLD.add(g);box(2*GH_HALF+1.2,16,1,0x2c2638,0,-8,i===G.pk0?0.5:-0.5,g);} // 옥상이 끊긴 벽면
-   {const p=trackPt((G.pk0+G.jp1)/2,0,-30);box(160,1,160,0x0d0a14,p.x,p.y,p.z,WORLD);} // 저 아래 성 마당
-   [0.22,0.5,0.78].forEach((u,k)=>{const i=Math.round(G.pk0+(G.pk1-G.pk0)*u),p=trackPt(i,0,0);G.hammers.push(makeHammer(p.x,p.y,p.z,ANG[i],5.8,k*2.1,2.2,1.1,6));});
-   const sg=new THREE.Group();place(sg,G.pk0-4,-GH_HALF+1.2,0);WORLD.add(sg);box(0.3,3.4,0.3,0x5a3a28,0,1.7,0,sg);const st=makeTex(256,128,(q,w,h)=>{q.fillStyle='#ffd400';q.fillRect(0,0,w,h);q.strokeStyle='#222';q.lineWidth=10;q.strokeRect(5,5,w-10,h-10);q.fillStyle='#222';q.font='44px Jua, sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('⚠ 외나무다리',w/2,h/2+3);});
-   const bd=new THREE.Mesh(new THREE.BoxGeometry(3,1.5,0.15),new THREE.MeshLambertMaterial({map:st}));bd.position.y=3.6;bd.rotation.y=Math.PI;sg.add(bd);}
+   for(const [i,w] of[[G.pk0,2*(PK_S+GH_HALF)+2],[G.plats[0][0],2*GH_HALF+1.2],[G.jp1,2*GH_HALF+1.2]]){const g=new THREE.Group();place(g,i,0,0);WORLD.add(g);box(w,16,1,0x2c2638,0,-8,i===G.jp1?-0.5:0.5,g);} // 끊긴 벽면
+   {const p=trackPt((G.pk0+G.jp1)/2,0,-30);box(220,1,220,0x0d0a14,p.x,p.y,p.z,WORLD);} // 저 아래 성 마당
+   [-PK_S,0,PK_S].forEach((c,l)=>[0.22,0.5,0.78].forEach((u,k)=>{const i=Math.round(G.pk0+(G.pk1-G.pk0)*u),p=trackPt(i,c,0);G.hammers.push(makeHammer(p.x,p.y,p.z,ANG[i],5.8,k*2.1+l*0.9,2.2,1.1,6));}));}
   {const f0=G.roof0;[[0.2,-4.5],[0.24,4],[0.28,0]].forEach(([u,l])=>addWeb(f0+Math.round(len*u),l));addItemRow((f0+Math.round(len*0.33)+0.5)/N,qMatG); /* 첫 상자는 거미줄 뒤 */
    addItemRow((f0+Math.round(len*0.45)+0.5)/N,qMatG);for(let q=0;q<3;q++)addHole(f0+Math.round(len*0.55)+q*22,0);
    [-0.75,-0.25,0.25,0.75].forEach(l=>addFHand(f0+Math.round(len*0.78),l*GH_HALF));}
@@ -762,7 +767,7 @@ function buildSchool(){
   CX=(minX+maxX)/2;CZ=(minZ+maxZ)/2;POD={x:L1*0.45,z:-58};
   hurdles=[];spinners=[];walls=[];bumpers=[];boosts=[];slimes=[];jumps=[];itemBoxes=[];bridges=[];
   const zone=i=>i<G.f1[1]?1:i<F0.a?2:i<F0.b?3:i<G.f3start?4:5;
-  Object.assign(G,{whands:[],fhands:[],axes:[],webs:[],balls:[],ropes:[],blocks:[],icy:[],carts:[],teach:[],puffs:[],paints:[],gh:[],holes:[],hammers:[],laneFx:[],ghostSides:[2]});
+  Object.assign(G,{drops:[],shelves:[],whands:[],fhands:[],axes:[],webs:[],balls:[],ropes:[],blocks:[],icy:[],carts:[],teach:[],puffs:[],paints:[],gh:[],holes:[],hammers:[],laneFx:[],ghostSides:[2]});
   // --- 바닥 ---
   const mTrack=new THREE.MeshLambertMaterial({map:T.track,side:THREE.DoubleSide}),mWood=new THREE.MeshLambertMaterial({map:T.wood,side:THREE.DoubleSide}),mTile=new THREE.MeshLambertMaterial({map:T.tile,side:THREE.DoubleSide});
   const mWall=new THREE.MeshLambertMaterial({map:T.wall,side:THREE.DoubleSide}),mUnder=new THREE.MeshLambertMaterial({color:0xe8d8b8,side:THREE.DoubleSide});
@@ -829,10 +834,12 @@ function buildSchool(){
   {const i0=fi(G.f2,0.3),i1=fi(G.f2,0.42);strip(i0,i1-i0,-GH_HALF,GH_HALF,0.04,new THREE.MeshLambertMaterial({color:0xbfeaff,transparent:true,opacity:0.5,emissive:0x2a5a7a}),1);G.icy.push([i0,i1]);
    for(const i of[i0-4,i1-20]){const g=new THREE.Group();place(g,i,GH_HALF-1.2,0);WORLD.add(g);const c=new THREE.Mesh(new THREE.ConeGeometry(0.6,1.6,4),mat(0xffd400));c.position.y=0.8;g.add(c);}}
   [[0.5,0],[0.58,3]].forEach(([u,ph])=>{const g=new THREE.Group();WORLD.add(g);box(2.4,1.2,1.6,0x3a8fd8,0,0.9,0,g);box(0.9,0.7,0.9,0xffd23f,0.5,1.8,0,g);box(0.12,1.6,0.12,0x8d6a4a,-0.8,2.1,0,g);G.carts.push({i:fi(G.f2,u),ph,g,lat:0});});
-  {const i=fi(G.f2,0.8),ch=makeChar({hat:0x3a2a2a,skin:0xffd9b0,shirt:0x6d8fd8,pants:0x37474f},null,false,WORLD);ch.root.scale.setScalar(1.3);
+  const addTeacher=(i,ph,per,shirt,hair)=>{const ch=makeChar({hat:hair,skin:0xffd9b0,shirt,pants:0x37474f},null,false,WORLD);ch.root.scale.setScalar(1.3);
    const lt=new THREE.Mesh(new THREE.CircleGeometry(2.6,24),new THREE.MeshBasicMaterial({color:0xfff27a,transparent:true,opacity:0.45,depthWrite:false}));lt.rotation.x=-Math.PI/2;WORLD.add(lt);
    const bub=new THREE.Sprite(new THREE.SpriteMaterial({map:makeTex(256,96,(g,w,h)=>{g.fillStyle='#fff';g.beginPath();g.roundRect?g.roundRect(4,4,w-8,h-24,20):g.rect(4,4,w-8,h-24);g.fill();g.fillStyle='#e0356f';g.font='40px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('뛰지 마세요!',w/2,h/2-8);}),depthTest:false}));bub.scale.set(4,1.5,1);bub.position.y=4.6;bub.visible=false;ch.root.add(bub);
-   G.teach.push({i,ch,lt,bub,lat:0,cool:0});}
+   G.teach.push({i,ch,lt,bub,lat:0,cool:0,ph,per});};
+  // 복도에 선생님 여러 명 (1층 4명, 2층 2명) — 천천히 걸으면 안 걸린다
+  [[G.f2,0.27,0,3.4,0x6d8fd8,0x3a2a2a],[G.f2,0.72,1.6,2.9,0xe57373,0x5a3a28],[G.f2,0.82,3.1,3.6,0x81c784,0x2a2a2a],[G.f2,0.93,0.8,2.6,0xffb74d,0x6d4c41],[G.f3,0.3,2.2,3.1,0xba68c8,0x3a2a2a],[G.f3,0.74,0.4,2.7,0x4fc3f7,0x5a3a28]].forEach(([f,u,ph,per,sh,hr])=>addTeacher(fi(f,u),ph,per,sh,hr));
   // 🧪 플라스크 연기 · 🥁 큰북 점프 · 🎨 물감 웅덩이 (2층 특별실)
   const room=(u,txt,bg)=>{const i=fi(G.f3,u),g=new THREE.Group();place(g,i,-GH_HALF-0.1,0);WORLD.add(g);box(0.3,5,3.6,0xb98654,0.1,2.5,0,g);const s=new THREE.Mesh(new THREE.PlaneGeometry(3.6,0.9),new THREE.MeshBasicMaterial({map:signTex(txt,bg,'#fff')}));s.position.set(0.3,5.6,0);s.rotation.y=Math.PI/2;g.add(s);};
   room(0.1,'🔬 과학실','#5c6bc0');room(0.38,'🎵 음악실','#ef6c9a');room(0.56,'🎨 미술실','#43a047');
@@ -842,6 +849,19 @@ function buildSchool(){
   [-5.5,0,5.5].forEach(l=>{const i=fi(G.f3,0.42),c=trackPt(i,l,0),m=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,0.7,20),mat(0xe53935));m.position.set(c.x,c.y+0.35,c.z);
      const t=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,0.06,20),mat(0xfff6e0));t.position.y=0.37;m.add(t);const rim=new THREE.Mesh(new THREE.TorusGeometry(1.7,0.1,6,24),mat(0xffd23f));rim.rotation.x=Math.PI/2;rim.position.y=0.35;m.add(rim);WORLD.add(m);jumps.push({c,m,t:0,drum:1});});
   [[0.6,-GH_HALF+0.3,-3.6,0xe53935],[0.63,-1.6,1.6,0xffd23f],[0.66,3.6,GH_HALF-0.3,0x1e88e5]].forEach(([u,la,lb,col])=>{const i0=fi(G.f3,u),i1=i0+14;strip(i0,i1-i0,la,lb,0.05,new THREE.MeshLambertMaterial({color:col,side:THREE.DoubleSide}),1);G.paints.push({i0,i1,la,lb,k:0.45,col});});
+  // ① 피구공 폭탄 (운동장): 빨간 그림자가 커지다가 공이 떨어진다. 떨어지는 자리는 판마다·떨어질 때마다 랜덤(모든 화면 같음)
+  G.drops=[];for(let q=0;q<8;q++){const sh=new THREE.Mesh(new THREE.CircleGeometry(2.3,20),new THREE.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:0,depthWrite:false}));sh.rotation.x=-Math.PI/2;WORLD.add(sh);
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(1.2,14,10),mat(0xe53935));WORLD.add(ball);G.drops.push({q,i:fi(G.f1,0.5)+q*9,ph:q*0.55,sh,ball,on:false,lat:0});}
+  {const g=new THREE.Group();place(g,fi(G.f1,0.49),-GH_HALF-2.5,0);WORLD.add(g);const s2=new THREE.Mesh(new THREE.PlaneGeometry(5,1.3),new THREE.MeshBasicMaterial({map:signTex('⚠ 피구공 조심!','#e53935','#fff')}));s2.position.y=2.6;s2.rotation.y=Math.PI;g.add(s2);box(0.2,2.4,0.2,0xffffff,0,1.2,0,g);}
+  // ② 빙글빙글 대걸레 (1층 복도): 길을 가로질러 도는 막대 → 점프로 넘기
+  [[0.45,1],[0.63,-1]].forEach(([u,dir],k)=>{const i=fi(G.f2,u),c=trackPt(i,0,0),g=new THREE.Group();g.position.copy(c);WORLD.add(g);
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,1.4,12),mat(0x3a8fd8));post.position.y=0.7;g.add(post);const rot=new THREE.Group();rot.position.y=0.65;g.add(rot);const len=2*GH_HALF-0.6;
+    for(const a of[0,Math.PI/2]){const bar=box(len,0.32,0.36,0x8d6a4a,0,0,0,rot);bar.rotation.y=a;for(const s3 of[-1,1]){const m=box(1.1,0.55,1.1,0xf4f4f4,Math.cos(a)*s3*len/2,0,-Math.sin(a)*s3*len/2,rot);}}
+    spinners.push({i,c,rot,a0:k*0.8,a:0,spd:1.7*dir,len:len/2});});
+  // ③ 움직이는 책장 벽 (2층 도서실 앞): 길 전체를 막고 틈 하나가 좌우로 움직인다 → 틈으로 지나가기
+  G.shelves=[];{const bt=makeTex(128,64,(g,w,h)=>{g.fillStyle='#6d4c41';g.fillRect(0,0,w,h);const cs=['#e53935','#1e88e5','#43a047','#fdd835','#8e24aa','#fb8c00'];for(let y=0;y<2;y++)for(let x=0;x<16;x++){g.fillStyle=cs[(x*3+y)%6];g.fillRect(x*8+1,y*32+4,6,26);}});
+   const mS=new THREE.MeshLambertMaterial({map:bt});[[0.83,0],[0.88,2.1],[0.93,4.2]].forEach(([u,ph])=>{const i=fi(G.f3,u),L=new THREE.Mesh(BOX,mS),R=new THREE.Mesh(BOX,mS);WORLD.add(L,R);G.shelves.push({i,ph,L,R,gc:0});});
+   room(0.8,'📚 도서실','#6d4c41');}
   // 아이템 상자 (첫 장애물 뒤)
   const qMatS=new THREE.MeshLambertMaterial({map:qTex,emissive:0x332200});
   for(const [f,u] of[[G.f1,0.32],[G.f1,0.62],[G.f2,0.24],[G.f2,0.66],[G.f3,0.3],[G.f3,0.74]])addItemRow((fi(f,u)+0.5)/N,qMatS);
@@ -861,9 +881,14 @@ function schoolWorld(wt,dt){const M=MAP,pv=spectating||!player?null:player;
   for(const B of M.balls){const lat=(GH_HALF-1.6)*Math.sin(wt*2*Math.PI/3.2+B.ph);B.v=(lat-B.lat)/Math.max(dt,1e-3);B.lat=lat;const p=trackPt(B.i,lat,1.4);B.m.position.copy(p);B.m.rotation.z=-lat/1.4;B.m.rotation.y=ANG[B.i];}
   for(const R of M.ropes){R.phi=wt*2*Math.PI/1.5;R.piv.rotation.x=R.phi;}
   for(const C of M.carts){C.lat=(GH_HALF-1.6)*Math.sin(wt*2*Math.PI/2.8+C.ph);place(C.g,C.i,C.lat,0);}
-  for(const Tc of M.teach){Tc.lat=(GH_HALF-2.6)*Math.sin(wt*2*Math.PI/3.4);place(Tc.ch.root,Tc.i,Tc.lat,0);Tc.ch.root.rotation.y=ANG[Tc.i]+Math.PI;const p=trackPt(Tc.i-8,Tc.lat,0.06);Tc.lt.position.copy(p);
+  for(const Tc of M.teach){Tc.lat=(GH_HALF-2.6)*Math.sin(wt*2*Math.PI/Tc.per+Tc.ph);place(Tc.ch.root,Tc.i,Tc.lat,0);Tc.ch.root.rotation.y=ANG[Tc.i]+Math.PI;const p=trackPt(Tc.i-8,Tc.lat,0.06);Tc.lt.position.copy(p);
     const sw=Math.sin(wt*7);Tc.ch.legL.rotation.x=sw*0.5;Tc.ch.legR.rotation.x=-sw*0.5;Tc.cool=Math.max(0,Tc.cool-dt);Tc.bub.visible=Tc.cool>0;}
   for(const Pf of M.puffs){const c=((wt+Pf.ph)%2.6+2.6)%2.6;Pf.on=c<0.9;Pf.cl.material.opacity=Pf.on?0.75*Math.sin(Math.PI*c/0.9):0;Pf.cl.scale.setScalar(Pf.on?0.4+c/0.9:0.3);}
+  for(const D of M.drops){const P2=2.6,cy=Math.floor((wt+D.ph)/P2),c=wt+D.ph-cy*P2;D.lat=-6.2+12.4*hrand(cy+(M.seed||0),D.q*7+3);D.c=c;
+    const p=trackPt(D.i,D.lat,0.06);D.sh.position.copy(p);D.sh.material.opacity=c<1.2?0.15+0.45*(c/1.2):c<1.5?0.6:0;D.sh.scale.setScalar(c<1.2?0.4+0.6*(c/1.2):1);
+    const by=c<1.2?18*(1-c/1.2)+1.2:c<1.9?1.2+Math.abs(Math.sin((c-1.2)*9))*1.2*(1.9-c):-20;D.ball.position.set(p.x,p.y+by,p.z);D.on=c>=1.12&&c<1.45;}
+  for(const S of M.shelves){const gc=(GH_HALF-2.6)*Math.sin(wt*2*Math.PI/3.2+S.ph);S.gc=gc;const gl=gc-2.3,gr=gc+2.3,wl=gl+GH_HALF,wr=GH_HALF-gr;
+    place(S.L,S.i,(-GH_HALF+gl)/2,1.7);S.L.scale.set(Math.max(0.05,wl),3.4,1.2);place(S.R,S.i,(gr+GH_HALF)/2,1.7);S.R.scale.set(Math.max(0.05,wr),3.4,1.2);}
   const F=M.forks[0],inF=pv&&pv.idx>=F.da&&pv.idx<=F.db+4;
   for(const c of F.cur){const o=inF&&pv.fkSide===c.s?0.12:0.96;c.m.material.opacity+=(o-c.m.material.opacity)*Math.min(1,dt*6);c.m.material.depthWrite=o>0.5;}
   for(const fx of M.laneFx){const hz=M.laneHaz[fx.ln-1],show=!pv||(pv.idx>=F.da&&pv.fkSide===fx.ln)||pv.idx>F.db;fx.hz=hz;
@@ -872,6 +897,9 @@ function schoolWorld(wt,dt){const M=MAP,pv=spectating||!player?null:player;
     for(const D of fx.doors){const c=((wt+D.i*0.37)%2.6+2.6)%2.6;D.open=c<1.3?1:c<1.6?1-(c-1.3)/0.3:c<2.3?0:(c-2.3)/0.3;const h=laneH(F,D.i),cc=laneC(F,fx.ln,D.i),w=h*(0.5-0.45*D.open);
       for(const [g,s] of[[D.L,-1],[D.R,1]]){g.visible=hz==='elev'&&show;place(g,D.i,cc+s*(h-w*0.5-0.0),0);g.scale.x=Math.max(0.05,w/(GH_HALF*0.5));}}}}
 function schoolTraps(r,tag,big){const i=r.idx,M=MAP;r.icy=false;
+  for(const D of M.drops){if(!D.on||Math.abs(D.i-i)>8)continue;const [fo,la]=local(r,D.i);if(!big&&r.hitCool<=0&&Math.hypot(fo,la-D.lat)<2.3&&r.y<2.4){r.hitCool=0.8;if(hit(r,0.7)){r.kx=-TG[i].x*12;r.kz=-TG[i].z*12;r.vy=6;r.grounded=false;burst(v3(r.pos.x,(1.2)+(r.gy||0),r.pos.z),0xe53935,12);if(tag)toast('퍽! 피구공에 맞았다~');}}}
+  for(const S of M.shelves){if(Math.abs(S.i-i)>5)continue;const [fo,la]=local(r,S.i);if(!big&&Math.abs(fo)<1.05&&r.y<3.4&&(la<S.gc-2.3+0.45||la>S.gc+2.3-0.45)){const sd=Math.sign(fo)||-1;r.pos.x+=TG[S.i].x*sd*(1.05-Math.abs(fo));r.pos.z+=TG[S.i].z*sd*(1.05-Math.abs(fo));r.speed*=0.3;
+      if(r.wallCool<=0){r.wallCool=0.8;if(tag)toast('📚 책장에 막혔다! 틈으로 지나가요');}}}
   for(const B of M.balls){if(Math.abs(B.i-i)>8)continue;const [fo,la]=local(r,B.i);if(!big&&r.hitCool<=0&&Math.hypot(fo,la-B.lat)<1.9&&r.y<2.6){r.hitCool=0.7;if(hit(r,0.3)){const s=Math.sign(B.v)||1;r.kx=NM[i].x*s*17;r.kz=NM[i].z*s*17;r.vy=4;r.grounded=false;burst(v3(r.pos.x,(1.2)+(r.gy||0),r.pos.z),0xffffff,10);if(tag)toast('뻥! 축구공에 맞았다~');}}}
   for(const R of M.ropes){if(Math.abs(R.i-i)>6)continue;const [fo]=local(r,R.i),ry=1.7-1.55*Math.cos(R.phi),rf=-1.55*Math.sin(R.phi);if(!big&&r.hitCool<=0&&ry<0.5&&Math.abs(fo-rf)<0.7&&r.y<0.45){r.hitCool=1.2;if(hit(r,1.0)){if(tag)toast('으앗! 줄넘기에 걸렸다~');}}}
   for(const Pt of M.paints)if(!big&&i>=Pt.i0&&i<Pt.i1&&r.lat>=Pt.la&&r.lat<=Pt.lb&&r.y<0.3){r.inSlime=true;if(tag&&!r.pT){r.pT=1;toast(Pt.sand?'모래밭! 푹푹 빠진다~':'끈적끈적 물감!',900);}}
@@ -881,7 +909,7 @@ function schoolTraps(r,tag,big){const i=r.idx,M=MAP;r.icy=false;
   for(const [a,b] of M.icy)if(!big&&i>=a&&i<b){r.icy=true;if(tag&&!r.iT){r.iT=1;toast('💧 미끄러운 바닥!',900);}}
   if(tag&&!M.icy.some(([a,b])=>i>=a-2&&i<b+2))r.iT=0;
   for(const C of M.carts){if(Math.abs(C.i-i)>6)continue;const [fo,la]=local(r,C.i);if(!big&&r.hitCool<=0&&Math.abs(la-C.lat)<1.6&&Math.abs(fo)<1.2&&r.y<1.8){r.hitCool=0.6;if(hit(r,0.25)){r.kx=-TG[i].x*14;r.kz=-TG[i].z*14;r.vy=3;r.grounded=false;burst(v3(r.pos.x,(1)+(r.gy||0),r.pos.z),0x3a8fd8,8);if(tag)toast('쿵! 청소 카트 조심!');}}}
-  for(const Tc of M.teach){if(Math.abs(Tc.i-8-i)>8)continue;const [fo,la]=local(r,Tc.i-8);if(!big&&!(r.frz>0)&&Math.hypot(fo,la-Tc.lat)<2.6&&r.speed>5&&r.y<0.6){r.frz=1;r.speed=0;Tc.cool=1.2;if(tag)toast('🧑‍🏫 복도에서 뛰지 마세요!',1300);}
+  for(const Tc of M.teach){if(Math.abs(Tc.i-8-i)>8)continue;const [fo,la]=local(r,Tc.i-8);if(!big&&!(r.frz>0)&&Math.hypot(fo,la-Tc.lat)<2.6&&r.speed>5&&r.y<0.6){r.frz=1;r.speed=0;Tc.cool=1.2;if(tag)toast('🧑‍🏫 복도에서 뛰지 마세요! (천천히 걸으면 괜찮아요)',1500);}
     const [fo2,la2]=local(r,Tc.i);if(Math.abs(fo2)<0.7&&Math.abs(la2-Tc.lat)<1){const s=Math.sign(la2-Tc.lat)||1;r.pos.x+=NM[Tc.i].x*s*0.3;r.pos.z+=NM[Tc.i].z*s*0.3;}}
   for(const Pf of M.puffs){if(!Pf.on||Math.abs(Pf.i-i)>10)continue;const [fo,la]=local(r,Pf.i);if(!big&&Math.hypot(fo,la-Pf.lat)<Pf.r&&r.inked<=0.2&&r.y<3){r.inked=1.4;if(tag){showInk(true);toast('콜록콜록! 연기다~',1100);}}}
   const F=M.forks[0];if(r.fkSide&&i>=F.da&&i<=F.db){const hz=M.laneHaz[r.fkSide-1];
@@ -1223,7 +1251,7 @@ function jump(r,v){if(r.grounded&&r.stun<=0&&!(r.down>0)){r.vy=v||JUMPV;r.ground
 function respawn(r){let i=r.idx;if(r.holeI!=null){i=r.holeI;r.holeI=null;} // 구멍에 빠지면 구멍 바로 앞에서
   if(r.lastSc>=0){i=bridges[r.lastSc].i0;r.lastSc=-1;} // 지름길에서 떨어지면 입구로
   r.idx=r.prevIdx=i;r.gy=PY[i]||0;r.sc=-1;r.giant=0;r.fkSide=0;r.hslow=0;r.frz=0;r.icy=false;r.pounding=false;r.slow=0;if(r.ai&&r.ai.sc!=null){r.ai.scP=0;r.ai.scJ=0;if(++r.ai.scTry>=2)r.ai.sc=null;}
-  const rl=r.sc>=0||r.lastSc>=0||r.holeLat0?0:clamp(r.roadLat||0,-5,5);r.roadLat=rl;r.holeLat0=false; // 떨어진 쪽 길 위 (가장자리에서 조금 안쪽)
+  const rl=r.holeLat!=null?r.holeLat:r.sc>=0||r.lastSc>=0?0:clamp(r.roadLat||0,-5,5);r.roadLat=rl;r.holeLat=null; // 떨어진 쪽 길 위 (가장자리에서 조금 안쪽)
   r.pos.x=P[i].x+NM[i].x*rl;r.pos.z=P[i].z+NM[i].z*rl;r.y=0;r.vy=0;r.speed=0;r.kx=r.kz=0;r.h=ANG[i];r.stun=0;r.down=0;r.boost=0;r.falling=false;r.grounded=true;r.invuln=1.5;r.lat=rl;
   r.model.rotation.set(0,0,0);burst(v3(r.pos.x,(1.2)+(r.gy||0),r.pos.z),0xffffff,12);burst(v3(r.pos.x,(1.2)+(r.gy||0),r.pos.z),0xff8fc8,6);
   if(r.isPlayer){camYaw=r.h;toast('다시 출발!');}}
@@ -1253,11 +1281,16 @@ function updateRacer(r,dt){actor=r;
     if(a.sc==null&&racing&&!r.finished)for(let k=0;k<bridges.length;k++){const d=wrap(bridges[k].i0-r.idx);
       if(d>20&&d<40){if(a.scSeen!==k){a.scSeen=k;if(Math.random()<0.3){a.sc=k;a.scP=0;a.scJ=0;a.scTry=0;}}}else if(a.scSeen===k&&d>70&&d<N-70)a.scSeen=-1;}
     let tp;throttle=r.finished?0.5:1;
-    if(MAP.kind==='ghost'&&MAP.pk0!=null&&r.idx>MAP.pk0-24&&r.idx<MAP.jp1+2){a.lane=0;a.laneT=0.6;
-      if(racing&&!r.finished&&r.idx>=MAP.pk1-2&&r.grounded){const pl=MAP.plats.find(([a2,b2])=>b2>r.idx);if(pl&&pl!==MAP.plats[MAP.plats.length-1]&&r.idx>=pl[0]){const d=(pl[1]-r.idx)*GH_STEP;if(d<1.6&&Math.random()<a.skill+0.12)jump(r);}}}
+    const onPk=MAP.kind==='ghost'&&MAP.pk0!=null&&r.idx>=MAP.pk0&&r.idx<MAP.jp1+2;
+    if(onPk){a.lane=r.idx<MAP.pk1?pkNear(r.lat):0;a.laneT=0.6;
+      if(racing&&!r.finished&&r.idx>=MAP.plats[0][0]-2&&r.grounded){const pl=MAP.plats.find(([a2,b2])=>b2>r.idx);if(pl&&pl!==MAP.plats[MAP.plats.length-1]&&r.idx>=pl[0]){const d=(pl[1]-r.idx)*GH_STEP;if(d<1.6&&Math.random()<a.skill+0.12)jump(r);}}}
+    if(MAP.kind==='school'&&racing&&!r.finished){
+      for(const Tc of MAP.teach){const [fo,la]=local(r,Tc.i-8);if(fo>-9&&fo<3&&Math.abs(la-Tc.lat)<4.5){if(a.tcObs!==Tc){a.tcObs=Tc;a.tcOk=Math.random()<a.skill;}if(a.tcOk)throttle=Math.min(throttle,0.3);}}
+      for(const S of MAP.shelves){const k2=S.i-r.idx;if(k2>0&&k2<22){a.lane=S.gc;a.laneT=0.3;}}
+      for(const D of MAP.drops){const k2=D.i-r.idx;if(k2>0&&k2<12&&D.c<1.45&&Math.abs(a.lane-D.lat)<3){a.lane=D.lat>0?D.lat-4.5:D.lat+4.5;a.laneT=0.5;}}}
     if(MAP.kind==='school'&&racing&&!r.finished)for(const R of MAP.ropes){const [fo]=local(r,R.i);if(fo>-2.6&&fo<-0.8&&a.ropeT!==R){a.ropeT=R;if(Math.random()<a.skill+0.1)jump(r);}}
     if(MAP.kind!=='sky'){let near=-1;for(let k=0;k<MAP.forks.length;k++){const F=MAP.forks[k];if(r.idx>F.a-40&&r.idx<F.db)near=k;}
-      if(near>=0){if(a.fk!==near+1){a.fk=near+1;a.fkSide=1+Math.floor(Math.random()*3);}const F=MAP.forks[near];a.lane=laneC(F,r.fkSide||a.fkSide,Math.min(r.idx+12,F.db));a.laneT=1;}else if(a.fk){a.fk=0;a.laneT=0;}
+      if(near>=0){if(a.fk!==near+1){a.fk=near+1;a.fkSide=1+Math.floor(Math.random()*3);}const F=MAP.forks[near];a.lane=laneC(F,r.fkSide||a.fkSide,Math.min(r.idx+12,F.db));a.laneT=1;}else if(a.fk&&!onPk){a.fk=0;a.laneT=0;}
       if(racing&&!r.finished){for(const h of MAP.whands){const k=h.i-r.idx;if(k>0&&k<14){if(a.lastObs!==h){a.lastObs=h;a.obsOk=Math.random()<a.skill+0.1;}if(a.obsOk&&(h.sv>-0.15||(h.sv<-0.85&&h.dv>0)))throttle=0.1;}}
         for(const H of MAP.holes){const k=H.i-r.idx;if(k>0&&k<14){if(a.lastHole!==H){a.lastHole=H;a.holeOk=Math.random()<a.skill+0.1;}if(a.holeOk&&H.soon)throttle=0.1;}}
         for(const F of MAP.fhands){const k=F.i-r.idx;if(k>0&&k<16&&F.ext>0.1)throttle=0.15;}}}
@@ -1309,7 +1342,7 @@ function updateRacer(r,dt){actor=r;
   else{r.grounded=false;if(r.y<-0.7){r.falling=true;r.inSlime=false;r.giant=0;if(r.isPlayer)toast('으아아~ 떨어진다!',1400);}}
   // laps (고스트 하우스는 바퀴 없이 결승선까지)
   if(MAP.kind!=='sky'){if(racing&&!r.finished&&r.idx>=MAP.finish)finishRacer(r);
-    if(r.isPlayer&&racing&&MAP.pk0!=null){const z=r.idx<MAP.pk0?0:r.idx<MAP.pk1?1:r.idx<MAP.jp1?2:3;if(z!==r.pkZone){if(z===1&&r.pkZone===0)toast('🪵 외나무다리! 망치 조심!',1600);if(z===2&&r.pkZone===1)toast('점프! 점프! 발판을 건너요',1600);r.pkZone=z;}}
+    if(r.isPlayer&&racing&&MAP.pk0!=null){const z=r.idx<MAP.pk0?0:r.idx<MAP.pk1?1:r.idx<MAP.plats[0][0]?2:r.idx<MAP.jp1?3:4;if(z!==r.pkZone){if(z===1&&r.pkZone===0)toast('🪵 외나무다리! 망치 조심!',1600);if(z===3&&r.pkZone===2)toast('점프! 점프! 발판을 건너요',1600);r.pkZone=z;}}
     const f=MAP.floorOf(r.idx);if(r.isPlayer&&racing&&r.floorShown!==f){if(r.floorShown){const ft=MAP.floorToast?MAP.floorToast(f):f===3?'🌕 옥상이다! 마지막 층!':'🏰 '+f+'층!';if(ft)toast(ft,1400);}r.floorShown=f;}
     if(mode==='solo'&&racing&&!finalAt&&r.idx>=MAP.f3start)finalAt=clockNow();}
   else if(r.prevIdx>N*0.8&&r.idx<N*0.2){r.lap++;if(r.lap>r.maxLap){r.maxLap=r.lap;onLap(r);}}
@@ -1372,24 +1405,27 @@ function onLap(r){
 // ---------- 고스트 하우스: 벽·칸막이·구멍·함정 ----------
 const local=(r,i)=>{const rx=r.pos.x-P[i].x,rz=r.pos.z-P[i].z;return [rx*TG[i].x+rz*TG[i].z,rx*NM[i].x+rz*NM[i].z];}; // [앞뒤, 옆]
 function forkAt(i){const F=MAP.forks;for(let k=0;k<F.length;k++)if(i>=F[k].da&&i<=F[k].db)return k;return -1;}
-function camClamp(x,z){if(MAP.kind==='sky'||!player)return [x,z]; // 성 안에서는 카메라가 벽 밖으로 나가지 않게
+function camClamp(x,z){if(MAP.kind==='sky'||!player)return [x,z];if(MAP.pk0!=null&&player.idx>=MAP.pk0-4&&player.idx<MAP.jp1)return [x,z]; // 외나무다리는 허공이라 벽 없음 // 성 안에서는 카메라가 벽 밖으로 나가지 않게
   const i=nearest(x,z,player.idx),n=NM[i],t=TG[i],dx=x-P[i].x,dz=z-P[i].z,fo=dx*t.x+dz*t.z;let la=dx*n.x+dz*n.z,lo=-GH_HALF+0.3,hi=GH_HALF-0.3;const k=forkAt(i);
   if(k>=0&&player.fkSide){const F=MAP.forks[k],c=laneC(F,player.fkSide,i),h=laneH(F,i);lo=c-h+0.3;hi=c+h-0.3;}
   la=clamp(la,lo,hi);return [P[i].x+n.x*la+t.x*fo,P[i].z+n.z*la+t.z*fo];}
 function ghostWalls(r,i,lat){const n=NM[i],t=TG[i];let fo=(r.pos.x-P[i].x)*t.x+(r.pos.z-P[i].z)*t.z,moved=false;const lim=GH_HALF-0.55;
   const bounce=s=>{const kn=r.kx*n.x+r.kz*n.z;if(kn*s>0){r.kx-=n.x*kn*1.6;r.kz-=n.z*kn*1.6;}};
-  const k=forkAt(i); // 갈림길: 고른 길의 벽을 넘지 못한다
-  if(k>=0){const F=MAP.forks[k];if(!r.fkSide){r.fkSide=lat<-GH_HALF/3?1:lat>GH_HALF/3?3:2;if(r.isPlayer)toast(MAP.laneMsg?MAP.laneMsg(k,r.fkSide):MAP.ghostSides[k]===r.fkSide?'✅ 안전한 길입니다!':'👻 유령이 나오는 길입니다!',1800);}
+  const M=MAP;for(const F of M.forks)if(i>=F.da-3&&i<=F.da+1)for(const p of[-GH_HALF/3,GH_HALF/3])if(Math.abs(lat-p)<1.1){const sd=lat>=p?1:-1;lat=p+sd*1.1;bounce(-sd);moved=true;} // 문 사이 기둥은 지나갈 수 없다
+  const k=forkAt(i),pz=M.pk0!=null&&i>=M.pk0&&i<M.jp1; // 갈림길: 고른 길의 벽을 넘지 못한다
+  if(pz){if(i<M.pk1){if(!r.fkSide){const c=pkNear(lat);r.fkSide=c<0?1:c>0?3:2;}} // 외나무다리 위: 벽 없음 (떨어지는 건 inHole)
+    else{r.fkSide=0;if(i<M.plats[0][0]){const h=mergeHalf(i)-0.55;if(Math.abs(lat)>h){const sd=Math.sign(lat);lat=sd*h;bounce(sd);moved=true;}}}}
+  else if(k>=0){const F=MAP.forks[k];if(r.fkSide&&i<=F.da+3){const c=laneC(F,r.fkSide,i),h=laneH(F,i);if(lat<c-h-0.6||lat>c+h+0.6)r.fkSide=0;}if(!r.fkSide){r.fkSide=lat<-GH_HALF/3?1:lat>GH_HALF/3?3:2;if(r.isPlayer)toast(MAP.laneMsg?MAP.laneMsg(k,r.fkSide):MAP.ghostSides[k]===r.fkSide?'✅ 안전한 길입니다!':'👻 유령이 나오는 길입니다!',1800);}
     const c=laneC(F,r.fkSide,i),h=laneH(F,i),lo=c-h+0.4,hi=c+h-0.4;
     if(lat<lo){lat=lo;bounce(-1);moved=true;}if(lat>hi){lat=hi;bounce(1);moved=true;}}
-  else if(Math.abs(lat)>lim){const s=Math.sign(lat);lat=s*lim;bounce(s);moved=true;}
-  if(k<0)r.fkSide=0;
+  else{if(Math.abs(lat)>lim){const s=Math.sign(lat);lat=s*lim;bounce(s);moved=true;}
+    if(!(r.fkSide&&M.forks.some(F=>i>=F.da-4&&i<F.da)))r.fkSide=0;} // 입구 바로 앞에서 살짝 밀려나도 고른 길을 기억 (화면 흔들림 방지)
   if((i>=N-2&&fo>0)||(i<=1&&fo<0)){fo=0;r.speed*=0.5;moved=true;} // 앞뒤 끝 벽
   if(moved){r.pos.x=P[i].x+n.x*lat+t.x*fo;r.pos.z=P[i].z+n.z*lat+t.z*fo;}
   return lat;}
 function inHole(r,i,lat){if(r.giant>0)return false;const M=MAP;
-  if(M.pk0!=null&&i>=M.pk0&&i<M.jp1){const onPlank=i<M.pk1,solid=onPlank?Math.abs(lat)<1.45:M.plats.some(([a,b])=>i>=a&&i<b)&&Math.abs(lat)<2.45; // 외나무다리·발판 밖은 허공
-    if(!solid){const pl=M.plats.filter(([a])=>a<=i).pop();r.holeI=onPlank?Math.max(M.pk0,i-6):pl[0]+2;r.holeLat0=true;if(r.isPlayer)toast(onPlank?'으악! 외나무다리에서 떨어졌다~':'앗! 발판을 놓쳤다~',1200);return true;}}
+  if(M.pk0!=null&&i>=M.pk0&&i<M.jp1&&(i<M.pk1||i>=M.plats[0][0])){const onPlank=i<M.pk1,c=pkNear(lat),solid=onPlank?Math.abs(lat-c)<1.45:M.plats.some(([a,b])=>i>=a&&i<b)&&Math.abs(lat)<2.45; // 외나무다리·발판 밖은 허공
+    if(!solid){const pl=M.plats.filter(([a])=>a<=i).pop();r.holeI=onPlank?Math.max(M.pk0,i-6):pl[0]+2;r.holeLat=onPlank?c:0;if(r.isPlayer)toast(onPlank?'으악! 외나무다리에서 떨어졌다~':'앗! 발판을 놓쳤다~',1200);return true;}}
   if(r.invuln>0)return false;for(const H of MAP.holes){if(!H.open||i<H.i||i>=H.i+H.n)continue; // 열린 구덩이 줄 위에 있으면 떨어진다 (유령화 중이면 둥둥 떠서 괜찮다)
   r.holeI=Math.max(0,H.i-8);if(r.isPlayer)toast('으앗! 바닥이 열렸다~',1200);return true;}return false;}
 function ghostTraps(r,tag,big){const i=r.idx;
@@ -1428,7 +1464,7 @@ function interact(r,dt){
     if(!big&&d0<1.0&&d0>0.01){r.pos.x=s.c.x+rx/d0*1.0;r.pos.z=s.c.z+rz/d0*1.0;}
     if(!big&&r.hitCool<=0&&r.y<0.95&&barDist(r,s)<0.75){r.hitCool=0.6;
       let vx=rz*s.spd,vz=-rx*s.spd;const vl=Math.hypot(vx,vz)||1;vx/=vl;vz/=vl;
-      if(hit(r,0.8)){r.kx=vx*20+rx/(d0||1)*6;r.kz=vz*20+rz/(d0||1)*6;r.vy=8.5;r.grounded=false;burst(v3(r.pos.x,(1)+(r.gy||0),r.pos.z),0x5ad1ff,10);if(tag)toast('으악! 날아간다~');}}}
+      if(hit(r,0.8)){r.kx=vx*20+rx/(d0||1)*6;r.kz=vz*20+rz/(d0||1)*6;r.vy=8.5;r.grounded=false;burst(v3(r.pos.x,(1)+(r.gy||0),r.pos.z),0x5ad1ff,10);if(tag)toast(MAP.kind==='school'?'대걸레에 걸렸다! 점프로 넘어요':'으악! 날아간다~');}}}
   for(const w of walls){const n=NM[w.i],t=TG[w.i];const rx=r.pos.x-w.m.position.x,rz=r.pos.z-w.m.position.z;const la=rx*n.x+rz*n.z,fo=rx*t.x+rz*t.z;const hw=2.05,hd=0.95;
     if(big&&Math.abs(la)<hw+0.6&&Math.abs(fo)<hd+0.6&&r.y<2.2){if(r.wallCool<=0){r.wallCool=0.6;burst(v3(w.m.position.x,1.4,w.m.position.z),0xff8c42,10);if(tag)toast('쾅! 벽도 문제없다!');}continue;} // 거대화: 벽을 뚫고 지나간다
     if(Math.abs(la)<hw&&Math.abs(fo)<hd&&r.y<2.2){const pl=hw-Math.abs(la),pf=hd-Math.abs(fo);
@@ -1659,7 +1695,7 @@ function hostTick(){ // 선생님 기기: 경기 끝났는지 확인
   if(!m.finalLapAt&&!room.finalSent&&lead>=LAPS){room.finalSent=true;room.ref.child('meta/finalLapAt').set(Math.round(serverNow()+300)).catch(()=>{});}
   let end=false;
   if(present>0&&done===present){if(!room.allDoneAt)room.allDoneAt=performance.now();else if(performance.now()-room.allDoneAt>3000)end=true;}
-  else if(done>0&&t>first+RETIRE_S+0.8)end=true; // 1등 도착 10초 뒤 → 나머지는 리타이어else if(present===0&&t>5)end=true;else if(t>900)end=true;
+  else if(done>0&&t>first+RETIRE_S+0.8)end=true; /* 1등 도착 20초 뒤 → 나머지는 리타이어 */ else if(present===0&&t>5)end=true;else if(t>900)end=true;
   if(end){const rk=ranking();room.ref.child('meta').update({state:'result',results:{o:rk.map(r=>r.uid),f:rk.map(r=>r.finished?r2(r.finishTime):-1)}}).catch(()=>{});}}
 function hostStart(){const ids=Object.keys(room.players).sort((a,b)=>(room.players[a].j||0)-(room.players[b].j||0)).slice(0,MAXP);if(!ids.length&&!(room.meta.bots>0))return;
   const slots={};ids.forEach((u,i)=>slots[u]=i);room.ref.child('events').remove().catch(()=>{});
