@@ -947,7 +947,7 @@ function buildSchool(){SCH_GEN++;SCH_TEX=[];
      const cl=new THREE.Mesh(new THREE.SphereGeometry(3,14,10),new THREE.MeshLambertMaterial({color:0xd7ccc8,transparent:true,opacity:0,depthWrite:false}));cl.position.y=1.6;f.add(cl);G.puffs.push({i,lat,ph:k*0.9+0.4,cl,r:3,msg:'에취! 분필 먼지다~'});});
   [[0.66,-1],[0.69,1],[0.72,-1]].forEach(([u,s])=>{const i=fi(r3,u),m=new THREE.Mesh(BOX,[mat(0x45618f),mat(0x45618f),mat(0x45618f),mat(0x45618f),new THREE.MeshLambertMaterial({map:T.locker}),new THREE.MeshLambertMaterial({map:T.locker})]);m.scale.set(GH_HALF,3.2,1.2);place(m,i,s*GH_HALF/2,1.6);WORLD.add(m);G.blocks.push({i,lat:s*GH_HALF/2,hw:GH_HALF/2,hd:0.6});});
   /* 🧹 큰 빗자루: 천장에 매달려 좌우로 쓸어 낸다 (망치와 같은 방식) */
-  for(const [u,ph,l] of[[0.77,0,-GH_HALF/2],[0.77,Math.PI,GH_HALF/2],[0.795,1.6,-GH_HALF/2],[0.795,1.6+Math.PI,GH_HALF/2]]){const i=fi(r3,u),p=trackPt(i,l,0),H=makeHammer(p.x,p.y,p.z,ANG[i],GH_HALF+0.2,ph,2.4,1.1,6);
+  for(const [u,ph,l] of[[0.77,0,-GH_HALF/2],[0.77,Math.PI,GH_HALF/2],[0.795,1.6,-GH_HALF/2],[0.795,1.6+Math.PI,GH_HALF/2]]){const i=fi(r3,u),p=trackPt(i,l,0),H=makeHammer(p.x,p.y,p.z,ANG[i],GH_HALF+0.2,ph,2.4,1.1,6);if(l<0)G.blocks.push({i,lat:0,hw:0.45,hd:0.45}); /* 빗자루 틀 가운데 기둥은 지나갈 수 없다 */
     const hd=H.arm.children[1];hd.children.forEach(m=>m.visible=false);broomHead(hd);H.msg='슥삭! 빗자루에 쓸려 갔다~';G.hammers.push(H);}
   {const i0=fi(r3,0.825),i1=fi(r3,0.85);strip(i0,i1-i0,-GH_HALF,GH_HALF,0.04,new THREE.MeshLambertMaterial({color:0xbfeaff,transparent:true,opacity:0.5,emissive:0x2a5a7a}),1);G.icy.push([i0,i1,'💧 물걸레 바닥! 미끄러워요']);
    for(const i of[i0-4,i1-6]){const g=new THREE.Group();place(g,i,GH_HALF-1.2,0);WORLD.add(g);const c=new THREE.Mesh(new THREE.ConeGeometry(0.6,1.6,4),mat(0xffd400));c.position.y=0.8;g.add(c);}}
