@@ -483,6 +483,17 @@ addSpinner(0.235,1);addItemRow(0.275);addWall(0.31,0);addWall(0.328,2.1);addWall
 addJump(0.42,0);addJump(0.42,-6);addJump(0.42,6);addBumpers(0.45);addItemRow(0.515);        // 안쪽 호 (지름길 2 입구 0.53)
 addSlime(0.55,28,0.5,HALF-0.6);addHurdle(0.60);addSpinner(0.65,-1);addBoost(0.69,0);         // 오른쪽 끝 U턴 (지름길 2 출구 0.735)
 addItemRow(0.76);addSlime(0.80,28,-HALF+0.6,-0.5);addBoost(0.86,-5);addBoost(0.86,5);addHurdle(0.93);
+// 결승선 바로 앞: 길 전체에서 한꺼번에 솟는 무지개 블록 기둥 (고스트 하우스 바닥 손처럼 때를 맞춰 지나간다). 출발 자리(N-30)보다 뒤에 둔다
+const skyRises=[];const RISE={per:2.8,warn:0.5,up:1.4,h:2.6}; // 한 바퀴 시간, 미리 알림, 솟아 있는 시간(초), 높이
+{const i=N-36,g=new THREE.Group(),fl=new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:0.2,side:THREE.DoubleSide,depthWrite:false});place(g,i,0,0);WORLD.add(g);strip(i-2,4,-HALF+0.3,HALF-0.3,0.05,fl,1);
+ const col=new THREE.Group();g.add(col);[0xff5a5a,0xff9d1c,0xffd23f,0x5fd35f,0x35b6ff,0x6f7bff,0xc06bff].forEach((c,k)=>{const x=(k-3)*2.8;box(2.6,RISE.h,1.4,c,x,RISE.h/2,0,col);
+   for(const e of[-0.5,0.5]){box(0.5,0.6,0.08,0xffffff,x+e,1.8,-0.72,col);box(0.22,0.3,0.08,0x222222,x+e,1.75,-0.78,col);}});
+ skyRises.push({i,col,fl,ext:0,soon:false});}
+function riseTick(R,wt){const c=((wt%RISE.per)+RISE.per)%RISE.per,a=RISE.warn,b=a+RISE.up;R.ext=c<a?0:c<a+0.15?(c-a)/0.15:c<b?1:c<b+0.2?1-(c-b)/0.2:0;R.soon=c<a||R.ext>0;
+  if(state!=='race'||raceTime<4){R.ext=0;R.soon=false;} // 출발할 때는 뒷줄 화면을 가리지 않게 내려 둔다
+  R.col.visible=R.ext>0.01;R.col.scale.y=Math.max(0.01,R.ext);R.fl.opacity=R.soon&&c<a?(Math.sin(c*38)>0?0.85:0.25):R.ext>0?0.7:0.15;}
+function riseHit(r,R,tag){if(R.ext<0.25||Math.abs(wrap(r.idx-R.i+20)-20)>6)return;const [fo]=local(r,R.i);if(Math.abs(fo)>1.15||r.y>RISE.h*R.ext-0.2||r.hitCool>0)return;r.hitCool=0.6;
+  if(!blocked(r)){const s=fo>0?1:-1;r.stun=Math.max(r.stun,0.4);r.speed=0;r.kx=TG[R.i].x*s*15;r.kz=TG[R.i].z*s*15;r.vy=5;r.grounded=false;burst(v3(r.pos.x,1.2,r.pos.z),0xffd23f,10);if(tag)toast('쿵! 블록이 솟았다! 내려갈 때 지나가요',1300);}}
 
 // ---------- 지름길 다리 ----------
 // 코스가 크게 도는 두 곳을 직선 다리로 잇는다. 폭 4, 난간 없음, 가운데에 길이 4짜리 끊긴 틈.
@@ -542,7 +553,7 @@ function bridgeAt(x,z){for(let k=0;k<bridges.length;k++){const b=bridgeLocal(bri
 // ---------- 맵 저장·바꾸기 ----------
 const MAPS={};
 function snapMap(name,kind,extra){MAPS[name]=Object.assign({name,kind,N,LOOP,P,TG,NM,ANG,PY,LAP_LEN,minX,maxX,minZ,maxZ,CX,CZ,POD,hurdles,spinners,walls,bumpers,boosts,slimes,jumps,itemBoxes,bridges,world:WORLD,fogN:90,fogF:300},extra||{});}
-snapMap('sky','sky',{label:'스카이러닝',hammers:skyHammers});
+snapMap('sky','sky',{label:'스카이러닝',hammers:skyHammers,rises:skyRises});
 let MAP=MAPS.sky;
 function setMap(name){if(typeof ensureMap==='function')ensureMap(name);const M=MAPS[name]||MAPS.sky;applyMapVars(M);
   if(typeof mScale!=='undefined')mScale=Math.min(220/(maxX-minX),220/(maxZ-minZ));skyK=-1;envReset();}
@@ -1406,8 +1417,11 @@ const fxList=[];const ringGeo=new THREE.RingGeometry(0.82,1,40);
 function ring(x,z,R,color){const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
   m.rotation.x=-Math.PI/2;m.position.set(x,0.2+GY(x,z),z);scene.add(m);fxList.push({m,R,t:0,T:0.4});}
 // --- 맞는 쪽 효과 (이 기기가 계산하는 캐릭터에만) ---
-function pushOut(o,cx,cz,P,by){if(abImmune(o,by)||blocked(o))return false;let dx=o.pos.x-cx,dz=o.pos.z-cz,d=Math.hypot(dx,dz);if(d<0.05){dx=Math.sin(o.h);dz=Math.cos(o.h);d=1;}
-  o.kx=dx/d*P;o.kz=dz/d*P;o.vy=Math.max(o.vy,ABP.whirlUp);o.grounded=false;o.speed*=0.6;if(o.isPlayer)toast('휘이잉~ 날아간다!');return true;}
+function pushOut(o,cx,cz,P,by){if(abImmune(o,by)||blocked(o))return false;let dx=o.pos.x-cx,dz=o.pos.z-cz,d=Math.hypot(dx,dz);if(d<0.05){dx=dz=0;d=1;}
+  // 코스 방향 기준으로 앞(f)·옆(s)을 나눠서, 앞쪽으로는 절대 안 날아가게 한다: 앞에 있던 친구는 대각선 뒤로, 나머지는 바깥(옆·뒤)으로
+  const a=o.sc>=0&&bridges[o.sc]?bridgeAng(bridges[o.sc],o.scU||0):ANG[o.idx],ax=Math.sin(a),az=Math.cos(a);let f=(dx*ax+dz*az)/d,sd=(dx*az-dz*ax)/d;
+  if(f>-0.05){const g=Math.abs(sd)>0.95&&f<0.3;sd=(sd<0?-1:1)*(g?1:0.7);f=g?0:-0.7;}
+  o.kx=(ax*f+az*sd)*P;o.kz=(az*f-ax*sd)*P;o.vy=Math.max(o.vy,ABP.whirlUp);o.grounded=false;o.speed=0;o.frz=Math.max(o.frz||0,0.5);o.wh=0;if(o.isPlayer)toast('휘이잉~ 날아간다!');return true;}
 function daze(o,by,cx,cz){if(abImmune(o,by)||blocked(o))return false;o.stun=Math.max(o.stun,ABP.poundStun);o.speed*=0.3;o.vy=Math.max(o.vy,ABP.poundUp);o.grounded=false;
   if(cx!=null){let dx=o.pos.x-cx,dz=o.pos.z-cz,d=Math.hypot(dx,dz);if(d>0.05){o.kx=dx/d*ABP.poundPush;o.kz=dz/d*ABP.poundPush;}}burst(v3(o.pos.x,(1.6)+(o.gy||0),o.pos.z),0xffd23f,6);if(o.isPlayer)toast('쿵! 어질~');return true;}
 function shock(r,R){ring(r.pos.x,r.pos.z,R,0xffd23f);burst(v3(r.pos.x,(0.4)+(r.gy||0),r.pos.z),0xb9a7ff,10);
@@ -1520,6 +1534,7 @@ function updateRacer(r,dt){actor=r;
       tp=trackPt(r.idx+12,a.lane,0);}
     if(racing&&!r.finished)for(const H of MAP.hammers||[]){const [fo,la]=hammerLocal(H,r);if(fo>-4.5&&fo<-1.7&&Math.abs(la)<3.5&&Math.abs(r.y+(r.gy||0)-H.y0)<3){
         if(a.hmObs!==H){a.hmObs=H;a.hmOk=Math.random()<a.skill+0.15;}if(a.hmOk&&!(Math.abs(H.th)>0.6&&H.th*H.dth>0))throttle=Math.min(throttle,0.05);}} // 머리가 바깥으로 갈 때 출발
+    if(racing&&!r.finished&&a.sc==null)for(const R of MAP.rises||[]){const k=R.i-r.idx;if(k>2&&k<13&&R.soon)throttle=Math.min(throttle,k<7?0:0.3);} // 솟는 기둥: 내려갈 때까지 기다린다
     const desired=Math.atan2(tp.x-r.pos.x,tp.z-r.pos.z);r.h+=clamp(wrapA(desired-r.h)*4,-3,3)*dt*(r.icy?0.4:1);
     if(racing&&!r.finished){
       for(const h of hurdles){const k=wrap(h.i-r.idx);if(k>=5&&k<=8&&a.lastObs!==h){a.lastObs=h;if(Math.random()<a.skill+0.15)jump(r);}}
@@ -1541,7 +1556,7 @@ function updateRacer(r,dt){actor=r;
   r.pos.x+=r.vx*dt;r.pos.z+=r.vz*dt;
   const kd=Math.exp(-3*dt);r.kx*=kd;r.kz*=kd;
   // 길 위인지 확인 (길 밖은 절벽)
-  r.prevIdx=r.idx;const ni=nearest(r.pos.x,r.pos.z,r.idx);let lat=latOf(r.pos.x,r.pos.z,ni);
+  r.prevIdx=r.idx;let ni=nearest(r.pos.x,r.pos.z,r.idx);if(MAP.kind==='ghost')ni=forkGate(r,ni);let lat=latOf(r.pos.x,r.pos.z,ni);
   let onRoad=Math.abs(lat)<=HALF+0.25&&Math.hypot(r.pos.x-P[ni].x,r.pos.z-P[ni].z)<=HALF+1.2;r.sc=-1;
   if(MAP.kind!=='sky'){r.idx=ni;lat=ghostWalls(r,ni,lat);onRoad=r.y>-0.1&&!(r.y<0.35&&!r.falling&&inHole(r,ni,lat));if(onRoad)r.roadLat=lat;} // 성 안: 벽 때문에 떨어지지 않고, 열린 구멍만 위험
   else if(onRoad){r.idx=ni;r.roadLat=lat;}
@@ -1624,13 +1639,22 @@ function camClamp(x,z){if(MAP.kind==='sky'||!player)return [x,z];if(MAP.pk0!=nul
   const i=nearest(x,z,player.idx),n=NM[i],t=TG[i],dx=x-P[i].x,dz=z-P[i].z,fo=dx*t.x+dz*t.z;let la=dx*n.x+dz*n.z,lo=-GH_HALF+0.3,hi=GH_HALF-0.3;const k=forkAt(i);
   if(k>=0&&player.fkSide){const F=MAP.forks[k],c=laneC(F,player.fkSide,i),h=laneH(F,i);lo=c-h+0.3;hi=c+h-0.3;}
   la=clamp(la,lo,hi);return [P[i].x+n.x*la+t.x*fo,P[i].z+n.z*la+t.z*fo];}
+// 유령 갈림길: 커튼을 지나 FORK_IN칸 들어가야 유령·안내가 나온다. 그 뒤에는 되돌아 나올 수 없다 (엿보고 다른 길 고르기 방지)
+const FORK_IN=8;
+const forkSeen=(v,F,k)=>v.idx>F.db||(v.idx>=F.da&&v.forkIn>k);
+function forkGate(r,i){for(let k=0;k<MAP.forks.length;k++){const F=MAP.forks[k];
+    if(r.fkSide&&!(r.forkIn>k)&&i>=F.da+FORK_IN&&i<=F.db){r.forkIn=k+1;if(r.isPlayer)toast(MAP.ghostSides[k]===r.fkSide?'✅ 안전한 길입니다!':'👻 유령이 나오는 길입니다!',1800);}
+    if(r.forkIn===k+1&&i<F.da+FORK_IN-1&&i>F.da-60){const j=F.da+FORK_IN-1,ln=r.forkLn||2,h=laneH(F,j)-0.5,la=laneC(F,ln,j)+clamp(latOf(r.pos.x,r.pos.z,i)-laneC(F,ln,i),-h,h);
+      r.pos.x=P[j].x+NM[j].x*la;r.pos.z=P[j].z+NM[j].z*la;r.fkSide=ln;const b=r.kx*TG[j].x+r.kz*TG[j].z;if(b<0){r.kx-=TG[j].x*b;r.kz-=TG[j].z*b;}return j;}
+    if(r.forkIn===k+1&&r.fkSide&&i<=F.db)r.forkLn=r.fkSide;}
+  return i;}
 function ghostWalls(r,i,lat){const n=NM[i],t=TG[i];let fo=(r.pos.x-P[i].x)*t.x+(r.pos.z-P[i].z)*t.z,moved=false;const lim=GH_HALF-0.55;
   const bounce=s=>{const kn=r.kx*n.x+r.kz*n.z;if(kn*s>0){r.kx-=n.x*kn*1.6;r.kz-=n.z*kn*1.6;}};
   const M=MAP;for(const F of M.forks)if(i>=F.da-3&&i<=F.da+1)for(const p of[-GH_HALF/3,GH_HALF/3])if(Math.abs(lat-p)<1.1){const sd=lat>=p?1:-1;lat=p+sd*1.1;bounce(-sd);moved=true;} // 문 사이 기둥은 지나갈 수 없다
   const k=forkAt(i),pz=M.pk0!=null&&i>=M.pk0&&i<M.jp1; // 갈림길: 고른 길의 벽을 넘지 못한다
   if(pz){if(i<M.pk1){if(!r.fkSide){const c=pkNear(lat);r.fkSide=c<0?1:c>0?3:2;}} // 외나무다리 위: 벽 없음 (떨어지는 건 inHole)
     else{r.fkSide=0;if(i<M.plats[0][0]){const h=mergeHalf(i)-0.55;if(Math.abs(lat)>h){const sd=Math.sign(lat);lat=sd*h;bounce(sd);moved=true;}}}}
-  else if(k>=0){const F=MAP.forks[k];if(r.fkSide&&i<=F.da+3){const c=laneC(F,r.fkSide,i),h=laneH(F,i);if(lat<c-h-0.6||lat>c+h+0.6)r.fkSide=0;}if(!r.fkSide){r.fkSide=lat<-GH_HALF/3?1:lat>GH_HALF/3?3:2;if(r.isPlayer)toast(MAP.laneMsg?MAP.laneMsg(k,r.fkSide):MAP.ghostSides[k]===r.fkSide?'✅ 안전한 길입니다!':'👻 유령이 나오는 길입니다!',1800);}
+  else if(k>=0){const F=MAP.forks[k];if(r.fkSide&&i<=F.da+3){const c=laneC(F,r.fkSide,i),h=laneH(F,i);if(lat<c-h-0.6||lat>c+h+0.6)r.fkSide=0;}if(!r.fkSide){r.fkSide=lat<-GH_HALF/3?1:lat>GH_HALF/3?3:2;if(r.isPlayer&&MAP.laneMsg)toast(MAP.laneMsg(k,r.fkSide),1800);}
     const c=laneC(F,r.fkSide,i),h=laneH(F,i),lo=c-h+0.4,hi=c+h-0.4;
     if(lat<lo){lat=lo;bounce(-1);moved=true;}if(lat>hi){lat=hi;bounce(1);moved=true;}}
   else{if(Math.abs(lat)>lim){const s=Math.sign(lat);lat=s*lim;bounce(s);moved=true;}
@@ -1664,7 +1688,7 @@ function ghostWorld(wt,dt){const M=MAP;
   for(const F of M.fhands){const c=((wt%2.8)+2.8)%2.8;const e=c<0.2?c/0.2:c<1.85?1:c<2.05?1-(c-1.85)/0.2:0;F.ext=e;F.col.scale.y=Math.max(0.01,e*2.6);F.col.position.y=-0.2;F.col.visible=e>0.01;}
   const pv=spectating||!player?null:player;
   M.forks.forEach((F,k)=>{const inF=pv&&pv.idx>=F.da&&pv.idx<=F.db+4;for(const c of F.cur){const o=inF&&pv.fkSide===c.s?0.12:0.96;c.m.material.opacity+=(o-c.m.material.opacity)*Math.min(1,dt*6);c.m.material.depthWrite=o>0.5;}});
-  for(const g of M.gh){const F=M.forks[g.k];g.on=g.ln!==M.ghostSides[g.k];g.m.visible=g.on&&(!pv||(pv.idx>=F.da&&pv.fkSide===g.ln)||pv.idx>F.db);g.lat=laneC(F,g.ln,g.i)+(laneH(F,g.i)-1.6)*Math.sin(wt*2*Math.PI/2.1+g.ph);const p=trackPt(g.i,g.lat,0.3+Math.sin(wt*3+g.ph)*0.3);g.m.position.copy(p);g.m.rotation.y=ANG[g.i]+Math.PI+Math.sin(wt*2+g.ph)*0.4;}
+  for(const g of M.gh){const F=M.forks[g.k];g.on=g.ln!==M.ghostSides[g.k];g.m.visible=g.on&&(!pv||(forkSeen(pv,F,g.k)&&(pv.fkSide===g.ln||pv.idx>F.db)));g.lat=laneC(F,g.ln,g.i)+(laneH(F,g.i)-1.6)*Math.sin(wt*2*Math.PI/2.1+g.ph);const p=trackPt(g.i,g.lat,0.3+Math.sin(wt*3+g.ph)*0.3);g.m.position.copy(p);g.m.rotation.y=ANG[g.i]+Math.PI+Math.sin(wt*2+g.ph)*0.4;}
   for(const d of M.deco){d.m.position.y=d.y+Math.sin(wt*0.9+d.ph)*2;d.m.rotation.y=wt*0.3+d.ph;}}
 const hrand=(a,b)=>{let h=Math.imul((a|0)^0x9e3779b9,0x85ebca6b)^Math.imul((b|0)+0x632be5ab,0xc2b2ae35);h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;return (h>>>0)/4294967296;}; // 모든 화면에서 같은 '랜덤'
 function setGhostSides(seed){setSchoolLanes(seed);if(!MAPS.ghost)return;const s=Math.abs(Math.floor(seed/13))|0;MAPS.ghost.seed=s%100000;MAPS.ghost.ghostSides=MAPS.ghost.forks.map((_,k)=>1+Math.floor(hrand(s,k+7)*3));}
@@ -1674,6 +1698,7 @@ function interact(r,dt){
   r.inSlime=false;const tag=r.isPlayer,onB=r.sc>=0,big=r.giant>0; // 다리 위에서는 본 코스 장애물(허들·부스터·슬라임)을 건너뛴다
   if(MAP.kind==='ghost')ghostTraps(r,tag,big);else if(MAP.kind==='school')schoolTraps(r,tag,big,dt);
   for(const H of MAP.hammers||[])hammerHit(r,H,tag,big);
+  if(!big&&!onB)for(const R of MAP.rises||[])riseHit(r,R,tag);
   if(!onB&&!big)for(const h of hurdles){const a=wrap(h.i-r.prevIdx),b=wrap(r.idx-h.i);if(a>0&&a<40&&b<40&&r.y<1.15&&r.y>-0.5&&r.hurdleCool<=0){r.hurdleCool=1.8;if(hit(r,0.9)){r.speed=0;burst(v3(r.pos.x,(0.8)+(r.gy||0),r.pos.z),0xff4d6d,8);if(tag)toast('꽈당! 허들은 점프!');}}}
   for(const s of spinners){const rx=r.pos.x-s.c.x,rz=r.pos.z-s.c.z;const d0=Math.hypot(rx,rz);
     if(!big&&d0<1.0&&d0>0.01){r.pos.x=s.c.x+rx/d0*1.0;r.pos.z=s.c.z+rz/d0*1.0;}
@@ -2023,6 +2048,7 @@ function frame(now){
   // 속도가 바뀌어도 튀지 않게: 각도 = 원래 속도 × 전체 시간 + 늘어난 속도 × 마지막 바퀴 이후 시간
   for(const s of spinners){s.a=s.a0+s.spd*(wt+0.5*fa);s.rot.rotation.y=s.a;}
   for(const H of MAP.hammers||[])hammerTick(H,wt);
+  for(const R of MAP.rises||[])riseTick(R,wt);
   for(const w of walls){const nl=Math.sin((wt+0.4*fa)*1.4+w.ph)*(HALF-1.4); /* 길 끝까지 움직인다 */w.v=clamp((nl-w.lat)/Math.max(dt,1e-3),-15,15);w.lat=nl;place(w.m,w.i,nl,1.1);}
   for(const b of bumpers){b.t=Math.max(0,b.t-dt);const s=1+b.t*0.8;b.m.scale.set(s,1,s);}
   for(const j of jumps){j.t=Math.max(0,j.t-dt);j.m.scale.y=1+j.t*4;}
